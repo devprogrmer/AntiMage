@@ -1,5 +1,36 @@
 # Anti-Mage Network Intelligence
 
+## NEXT SESSION CONTINUATION — verified service recovery, 2026-12-02
+
+Pushed035758625522f5a7b7a863446cb69c81f137e01c has successful Isolation
+46944684301, including actual TestNetworkIntelligenceSystemdNodeFlagRecovery
+4.47s (not skipped), both WireGuard/browser jobs, and the100000-row UDP read
+test under race in the2-vCPU/2-GiB guest19.51s (32 reads1.751s). New unpaced
+OFF/ON547.662/520.339Mbps (-4.989%), node CPU ON5.926ms; paced history ON13.6738Mbps,
+CPU53.703ms. This is measured isolated evidence, not peak production capacity.
+Logs: artifacts/ni-systemd-linux-ci.log. All three database engines succeed in
+46944993608. Local complete `go test -p 1 -buildvcs=false ./cmd/... ./internal/...`
+passes; Linux CGO/race/native validation remains separate.
+Latest-head PR Build46944973890, Native46944985815 and Binary46945000755 still
+need final inspection. Older superseded in-progress CI was cancelled explicitly
+to free capacity, never counted passed.
+
+Current follow-up reproduced another rollback flaw in both installers: a failed
+restore write was ignored and the only recovery copy deleted. A write-refusal
+test was red for both. The installer now retains its private recovery directory,
+reports it, and does not start the un-restored release. All12 private-file tests
+pass1.921s; existing success/start/stop/health/prerequisite checks remain.
+Installer checks are moved intact to a short independent PR Build job; build
+depends on it. No assertion removed or test substituted. Shell syntax passes.
+
+NEXT_ACTION: review/commit/push recovery-copy protection and early installer CI;
+inspect the Linux installer job (jq is absent locally), then all checks on that
+new head. Preserve source-specific evidence above. Remaining release gates are
+combined multi-user SQL/TCP forwarding load, representative live-tunnel/system
+recovery, application/infrastructure completeness and final artifacts/runbooks.
+No real game-client environment exists; query signatures do not prove gameplay.
+Keep Draft/no Merge until actual acceptance; no Production operations.
+
 ## NEXT SESSION CONTINUATION — actual systemd fixture, 2026-12-02
 
 Installer guard batch pushed as b9666ea1a4634c065596acebf81fb72f60322a65.

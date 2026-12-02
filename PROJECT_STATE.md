@@ -1,5 +1,15 @@
 # Anti-Mage Network Intelligence project state
 
+Verified03575862: actual systemd on/off/on recovery4.47s and full isolation
+46944684301 success; all DB engines46944993608 success; full local cmd/internal
+Regression passes. PR Build46944973890/Native46944985815/Binary46945000755 pending.
+Current follow-up preserves private rollback copies on failed file restoration
+and refuses to start the un-restored release. Red→green in both installers;
+all12 scenarios pass. Installer CI runs early with the main build depending on
+it. NEXT_ACTION: review/push this batch, inspect Linux installer checks and all
+new-head CI; continue remaining load/staging/application/infrastructure/release
+acceptance. No Ready/Merge/Production claim.
+
 Newest local staging fixture runs the actual agent under unique transient
 systemd units in the explicitly marked Linux guest, with loopback mTLS and
 on/off/on service restarts. Linux cross-build/shell syntax pass; actual runtime

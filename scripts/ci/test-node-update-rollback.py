@@ -46,7 +46,11 @@ up_antimage_node() {
   printf 'up-%s\n' "$(cat "$BINARY_NODE")" >> "$FIXTURE/events"
   if [ "$MODE" = start-failure ] && [ "$(cat "$BINARY_NODE")" = new ]; then return 1; fi
 }
-is_antimage_node_up() { [ "$MODE" != inactive ]; }
+is_antimage_node_up() { [ "$MODE" != inactive ] && [ "$MODE" != restore-failure ]; }
+install() {
+  if [ "$MODE" = restore-failure ] && [[ "$*" == *antimage-node.rollback* ]]; then return 1; fi
+  command install "$@"
+}
 '''
             result = subprocess.run(
                 [os.environ.get("ANTIMAGE_TEST_BASH", "bash"), "-c", script + body.group() + "\nupdate_command\n"],
@@ -54,6 +58,7 @@ is_antimage_node_up() { [ "$MODE" != inactive ]; }
                 capture_output=True, text=True, timeout=10,
             )
             root = pathlib.Path(directory)
+            self.retained_backups = [path.read_text() for path in root.rglob("antimage-node.rollback")]
             return result, (root / "node.exe").read_text(), (root / "metadata.json").read_text(), (root / "events").read_text()
 
     def test_success_keeps_new_files(self):
@@ -85,6 +90,14 @@ is_antimage_node_up() { [ "$MODE" != inactive ]; }
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertEqual((binary, metadata), ("old", "old-metadata"))
         self.assertEqual(events, "")
+
+    def test_failed_restore_preserves_recovery_copy_without_starting_new_release(self):
+        result, binary, metadata, events = self.update("restore-failure")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(binary, "new")  # The injected write refusal is real.
+        self.assertEqual(metadata, "old-metadata")
+        self.assertEqual(self.retained_backups, ["old"])
+        self.assertEqual(events, "down\nup-new\n")
 
 
 class BinaryNodeUpdateRollbackTest(NodeUpdateRollbackTest):

@@ -2193,6 +2193,7 @@ update_command() {
     local service_rollback_dir=""
     local service_rollback_binary=""
     local service_rollback_metadata=""
+    local service_rollback_restored="true"
 
     if ! is_antimage_node_installed; then
         colorized_echo red "AntiMage-node not installed!"
@@ -2249,13 +2250,17 @@ update_command() {
         if is_binary_install && [ -n "$service_rollback_dir" ]; then
             colorized_echo yellow "Restoring previous AntiMage-node binary"
             if [ -n "$service_rollback_binary" ] && [ -f "$service_rollback_binary" ]; then
-                install -m 755 "$service_rollback_binary" "$BINARY_NODE" || true
+                install -m 755 "$service_rollback_binary" "$BINARY_NODE" || service_rollback_restored="false"
             fi
             if [ -n "$service_rollback_metadata" ] && [ -f "$service_rollback_metadata" ]; then
-                install -m 644 "$service_rollback_metadata" "$BINARY_METADATA_FILE" || true
+                install -m 644 "$service_rollback_metadata" "$BINARY_METADATA_FILE" || service_rollback_restored="false"
             fi
-            up_antimage_node || true
-            rm -rf "$service_rollback_dir"
+            if [ "$service_rollback_restored" = "true" ]; then
+                up_antimage_node || true
+                rm -rf "$service_rollback_dir"
+            else
+                colorized_echo red "Previous release files could not be restored; recovery copy preserved at $service_rollback_dir"
+            fi
         fi
         exit 1
     fi
