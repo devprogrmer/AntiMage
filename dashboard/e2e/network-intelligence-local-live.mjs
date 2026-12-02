@@ -26,6 +26,10 @@ try {
 	expect(response.status()).toBe(200);
 	expect(response.headers()["cache-control"]).toContain("no-store");
 	const snapshot = await response.json();
+	expect(snapshot.node_resources.cpu_cores).toBeGreaterThan(0);
+	expect(snapshot.node_resources.cpu_usage_percent).toBeGreaterThanOrEqual(0);
+	expect(snapshot.node_resources.cpu_usage_percent).toBeLessThanOrEqual(100);
+	await expect(page.getByLabel("Node CPU (reported)",{exact:true})).toHaveText(`Node CPU (reported) ${snapshot.node_resources.cpu_usage_percent.toFixed(1)}% · vCPU ${snapshot.node_resources.cpu_cores}`);
 	expect(snapshot.alerts).toHaveLength(2);
 	expect(snapshot.alerts.every(alert=>alert.node_id===7 && alert.user_id===42 && alert.finding.confidence==="observed")).toBe(true);
 	const automaticAlerts=page.getByRole("region",{name:"Observed network alerts",exact:true});

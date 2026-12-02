@@ -72,9 +72,11 @@ func TestCaptureLoopbackRealTCPUDP(t *testing.T) {
 	defer cancel()
 	seen := make(chan string, 64)
 	done := make(chan error, 1)
+	ready := make(chan struct{})
+	startupAt := time.Now()
 	var statistics CaptureStatistics
 	go func() {
-		done <- RunCapture(ctx, CaptureConfig{Interface: "lo", Statistics: func(s CaptureStatistics) { statistics = s }}, func(p CapturedPacket) {
+		done <- runCapture(ctx, CaptureConfig{Interface: "lo", Statistics: func(s CaptureStatistics) { statistics = s }}, func(p CapturedPacket) {
 			port := int(p.Metadata.Tuple.Destination.Port())
 			if port == udp.LocalAddr().(*net.UDPAddr).Port || port == tcp.Addr().(*net.TCPAddr).Port {
 				select {
@@ -82,9 +84,18 @@ func TestCaptureLoopbackRealTCPUDP(t *testing.T) {
 				default:
 				}
 			}
-		})
+		}, func() { close(ready) })
 	}()
-	// Repeated real traffic avoids relying on a capture-startup sleep.
+	select {
+	case <-ready:
+		t.Logf("capture ready after %v; TCP/UDP dial deadlines remain 100ms", time.Since(startupAt))
+	case err := <-done:
+		t.Fatalf("capture startup: %v", err)
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	// Synchronize with actual kernel setup, never a startup sleep. Repeated
+	// traffic still verifies both protocols under the original 100ms deadlines.
 	ticker := time.NewTicker(30 * time.Millisecond)
 	defer ticker.Stop()
 	found := make(map[string]bool)

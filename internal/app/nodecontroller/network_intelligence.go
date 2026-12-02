@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"math"
 
 	nodev1 "github.com/antimage/antimage/internal/proto/node/v1"
 )
@@ -31,11 +32,17 @@ func (c Controller) NetworkIntelligence(ctx context.Context, nodeID int64) (json
 		return nil, errors.New("network intelligence snapshot must be an object")
 	}
 	if system := res.GetSystem(); system.GetMemoryTotal() > 0 {
+		var cpu *float64
+		if value := system.GetCpuUsagePercent(); system.GetCpuCores() > 0 && !math.IsNaN(value) && !math.IsInf(value, 0) && value >= 0 && value <= 100 {
+			cpu = &value
+		}
 		data, err := json.Marshal(struct {
-			MemoryUsed  uint64 `json:"memory_used_bytes"`
-			MemoryTotal uint64 `json:"memory_total_bytes"`
-			SampledAt   int64  `json:"sampled_at_unix"`
-		}{system.GetMemoryUsed(), system.GetMemoryTotal(), res.GetSampledAtUnix()})
+			MemoryUsed  uint64   `json:"memory_used_bytes"`
+			MemoryTotal uint64   `json:"memory_total_bytes"`
+			SampledAt   int64    `json:"sampled_at_unix"`
+			CPU         *float64 `json:"cpu_usage_percent,omitempty"`
+			Cores       int32    `json:"cpu_cores,omitempty"`
+		}{system.GetMemoryUsed(), system.GetMemoryTotal(), res.GetSampledAtUnix(), cpu, system.GetCpuCores()})
 		if err == nil {
 			snapshot["node_resources"] = data
 		}

@@ -1,5 +1,20 @@
 # Anti-Mage Network Intelligence project state
 
+Newest continuation: e33e6a05's guest run 46900964034 failed in the existing
+100ms loopback TCP dial before the new history-load fixture ran; browser passed.
+Local test now waits for actual capture-ready after ring/bind and CI repeats it
+20 times. Original deadlines/assertions unchanged; runtime verification pending.
+Existing node CPU/core metrics are independently wired through the same mTLS
+response into the dashboard; real local mTLS/browser and production build pass.
+No additional metrics worker/RPC. CPU is aggregate reported data, not per-core
+steal/SoftIRQ or a root-cause claim. 200bc9d2 Linux timestamp/rotation regressions
+passed; unchanged forwarding OFF/ON 562.797/543.413 Mbps (-3.444%), CPU
+1.481/5.424ms, loss delta0. Its old PR Build/native runs were cancelled after
+new source, never counted as green final-head checks.
+NEXT_ACTION: review/push readiness/CPU batch, inspect 20x capture test and new
+sustained load fixture on Linux; then all final CI and remaining SQL/TCP load,
+full service/tunnel recovery and Stage 0–15 release gates. PR stays Draft.
+
 Independent follow-up: separate paced encrypted-WireGuard/STUN OFF/ON test now
 crosses the real five-second history timer, asserts retained timing after join
 without live input and preserves all old unpaced loss/count/deadline assertions.

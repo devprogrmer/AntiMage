@@ -76,9 +76,11 @@ func TestNetworkIntelligenceReadsRealNodeMetricsOverMTLS(t *testing.T) {
 			Version   int
 			Available *bool
 			Resources *struct {
-				Used      uint64 `json:"memory_used_bytes"`
-				Total     uint64 `json:"memory_total_bytes"`
-				SampledAt int64  `json:"sampled_at_unix"`
+				Used      uint64   `json:"memory_used_bytes"`
+				Total     uint64   `json:"memory_total_bytes"`
+				SampledAt int64    `json:"sampled_at_unix"`
+				CPU       *float64 `json:"cpu_usage_percent"`
+				Cores     int32    `json:"cpu_cores"`
 			} `json:"node_resources"`
 		}
 		if err := json.Unmarshal(raw, &snapshot); err != nil {
@@ -89,6 +91,9 @@ func TestNetworkIntelligenceReadsRealNodeMetricsOverMTLS(t *testing.T) {
 		}
 		if enabled && (snapshot.Resources == nil || snapshot.Resources.Total == 0 || snapshot.Resources.Used > snapshot.Resources.Total || snapshot.Resources.SampledAt <= 0) {
 			t.Fatalf("missing or invalid node resource sample: %s", raw)
+		}
+		if enabled && (snapshot.Resources.CPU == nil || *snapshot.Resources.CPU < 0 || *snapshot.Resources.CPU > 100 || snapshot.Resources.Cores <= 0) {
+			t.Fatalf("missing existing CPU metrics in Network Intelligence: %s", raw)
 		}
 		if !enabled && snapshot.Resources != nil {
 			t.Fatal("disabled snapshot unexpectedly included resources")

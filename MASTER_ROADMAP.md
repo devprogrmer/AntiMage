@@ -2,6 +2,35 @@
 
 ## Current continuation — durable UDP history and alerts, 2026-12-02
 
+Newest verified/code state: e33e6a05 contains the separate history-load fixture.
+Its guest job 143530090724 (run 46900964034) failed before reaching that fixture:
+existing TestCaptureLoopbackRealTCPUDP timed out on its 100ms TCP dial. Browser
+job passed. Do not label the new load test passed or blame its unexecuted code.
+Local follow-up synchronizes this capture test on the existing post-bind/ring
+ready callback instead of racing kernel setup. All original 100ms dial, packet,
+statistics and cancellation assertions remain; CI now repeats that real Linux
+test 20 times before the full suite. Runtime success still needs CI evidence.
+
+An independent missing UI connection is complete locally: existing SystemMetrics
+CPU percent/core count now reaches the dashboard over the same mTLS request;
+no second sampler/RPC or Node Agent metrics rewrite. Invalid/absent CPU stays
+unavailable. Real mTLS and full local node→authenticated browser tests pass,
+including exact CPU text, permission restrictions and UDP/history diagnostics.
+Dashboard production build passes. This is aggregate reported CPU, not per-core
+steal/SoftIRQ or a CPU-caused-lag diagnosis.
+
+200bc9d2 passed database, Binary Build and both Network Intelligence jobs;
+Linux logs confirm all timestamp/rotation regressions passed. Its unchanged
+forwarding median OFF/ON was 562.797/543.413 Mbps (-3.444%), CPU 1.481/5.424ms,
+zero loss delta. Old PR Build/native runs 46898316694/46898317085 were cancelled
+after the next source was pushed, not accepted as final-head successful checks.
+NEXT SESSION CONTINUATION (latest): validate/push the current readiness/CPU
+batch, inspect 20x Linux capture regression and reach the actual new sustained
+history-load fixture; fix failures without weakening deadlines/assertions.
+Then inspect every latest-head CI job and continue SQL/TCP multi-user load,
+full staging/service/tunnel recovery, remaining infrastructure/app/release
+acceptance. Keep PR Draft; no Merge or Production actions.
+
 New independent load validation: a separate six-second paced STUN/WireGuard
 OFF/ON fixture now forces the production five-second node history timer to run
 under real traffic. The original unpaced 5000-packet workload, 50ms deadline and

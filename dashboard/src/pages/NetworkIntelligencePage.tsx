@@ -419,11 +419,18 @@ export default function NetworkIntelligencePage() {
 				</Alert>
 			)}
 			{snapshot?.node_resources && (
-				<Text fontSize="sm">
+				<Stack spacing={1}>
+					<Text fontSize="sm" aria-label={label("nodeCPU", "Node CPU (reported)")}>
+						{label("nodeCPU", "Node CPU (reported)")}{" "}
+						{typeof snapshot.node_resources.cpu_usage_percent === "number" && Number.isFinite(snapshot.node_resources.cpu_usage_percent) && snapshot.node_resources.cpu_usage_percent >= 0 && snapshot.node_resources.cpu_usage_percent <= 100 ? `${snapshot.node_resources.cpu_usage_percent.toFixed(1)}%` : "N/A"}
+						{" · "}{label("nodeCores", "vCPU")}{" "}{Number.isInteger(snapshot.node_resources.cpu_cores) && (snapshot.node_resources.cpu_cores || 0) > 0 ? snapshot.node_resources.cpu_cores : "N/A"}
+					</Text>
+					<Text fontSize="sm">
 					{label("nodeMemory", "Node memory used / total")}{" "}
 					{bytes(snapshot.node_resources.memory_used_bytes)} /{" "}
 					{bytes(snapshot.node_resources.memory_total_bytes)} B
-				</Text>
+					</Text>
+				</Stack>
 			)}
 			{snapshot?.infrastructure && (
 				<Stack spacing={3}>

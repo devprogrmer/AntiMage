@@ -131,6 +131,7 @@ if [ "$1" = network-intelligence ]; then
     export ANTIMAGE_DISPOSABLE_GUEST=1
     node dashboard/node_modules/playwright/cli.js install --with-deps chromium
   fi
+  bin/networkintelligence.test -test.run '^TestCaptureLoopbackRealTCPUDP$' -test.count=20 -test.v
   bin/networkintelligence.test -test.v
   ANTIMAGE_NI_RESOURCE_E2E=1 ANTIMAGE_NI_RESOURCE_PACED=1 \
     bin/networkintelligence-resource.test -test.run '^TestCaptureResourceComparison$' -test.v \

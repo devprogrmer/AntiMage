@@ -1,5 +1,17 @@
 # Network Intelligence
 
+## Existing node resource metrics
+
+The opt-in snapshot reuses the existing MetricsResponse SystemMetrics memory,
+aggregate reported CPU percentage, CPU core count and sampling timestamp. It
+does not send a second RPC or create another resource sampler. CPU is omitted
+when core metadata is absent or the reported percentage is non-finite/outside
+0–100; old agents remain compatible and the dashboard displays N/A for missing
+CPU fields. These fields do not establish per-core utilization, CPU steal or a
+proven resource-related cause of lag. The same full-access permission and
+feature gate protect their display. Real mTLS and local full-stack browser
+validation cover the CPU connection alongside existing memory/history metrics.
+
 ## Presence API
 
 `GET /api/network-intelligence/presence` returns recent presence observations grouped by user, node and VPN protocol. It reuses the existing Online Access Insights records and 75-second freshness window. The response contains up to 250 groups. An absent group does not establish that a user is offline. Data comes from Xray online observations and native VPN sessions, so freshness depends on each existing collector.

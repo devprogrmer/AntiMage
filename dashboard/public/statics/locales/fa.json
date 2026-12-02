@@ -1,5 +1,6 @@
 {
 	"networkIntelligence": {
+		"nodeCPU": "مصرف CPU گزارش‌شدهٔ نود", "nodeCores": "هستهٔ مجازی",
 		"evidenceAlerts": "هشدارهای شبکهٔ مشاهده‌شده", "evidenceAlertsLimit": "این هشدارها شواهد اندازه‌گیری‌شدهٔ اخیر هستند، نه علت قطعی لگ. با نبود مشاهدهٔ معتبر، هشدار نمایش داده نمی‌شود.", "evidenceAlertsTruncated": "سقف نمایش هشدارها پر شده است؛ جزئیات کاربران را نیز بررسی کنید.", "diagnosticResults": "نتایج عیب‌یابی",
 		"udpHistoryTitle": "تاریخچهٔ زمان تبادل UDP مشاهده‌شده", "udpHistorySamples": "نمونه‌های ثبت‌شدهٔ UDP", "udpHistoryLeg": "جهت درخواست",
 		"udpHistoryUpload": "RTT تبادل UDP سمت مقصد", "udpHistoryDownload": "RTT تبادل UDP سمت کاربر",

@@ -52,6 +52,8 @@ export type NetworkSnapshot = {
 	alerts?: { node_id: number; user_id?: number; observed_at: string; finding: DiagnosticFinding }[];
 	alerts_truncated?: boolean;
 	node_resources?: {
+		cpu_usage_percent?: number | null;
+		cpu_cores?: number;
 		memory_used_bytes: number;
 		memory_total_bytes: number;
 		sampled_at_unix: number;
