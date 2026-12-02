@@ -141,6 +141,9 @@ if [ "$1" = network-intelligence ]; then
     | tee evidence/network-intelligence-udp-history-resource.log
   ANTIMAGE_NI_WG_RESOURCE_E2E=1 bin/nodeagent-resource.test -test.run '^TestNetworkIntelligenceWireGuardForwardingResourceComparison$' -test.v \
     | tee evidence/network-intelligence-wireguard-forwarding-resource.log
+  ANTIMAGE_NI_WG_RESOURCE_E2E=1 ANTIMAGE_NI_WG_HISTORY_RESOURCE_E2E=1 bin/nodeagent-resource.test \
+    -test.run '^TestNetworkIntelligenceWireGuardHistoryResourceComparison$' -test.v \
+    | tee evidence/network-intelligence-wireguard-history-resource.log
   ANTIMAGE_NI_WG_RESOURCE_E2E=1 ANTIMAGE_NI_WG_PROFILE=1 bin/nodeagent-resource.test \
     -test.run '^TestNetworkIntelligenceWireGuardForwardingResourceComparison$' -test.v \
     -test.cpuprofile=evidence/wireguard-collector.cpu.pprof \

@@ -1,5 +1,15 @@
 # Anti-Mage Network Intelligence project state
 
+Independent follow-up: separate paced encrypted-WireGuard/STUN OFF/ON test now
+crosses the real five-second history timer, asserts retained timing after join
+without live input and preserves all old unpaced loss/count/deadline assertions.
+Local Linux amd64 compile and Python syntax/datagram layout pass; actual Linux
+run pending. This is node sampling load, not SQL/peak-throughput acceptance.
+Old PR Build/native runs for 41adf2e6 and 63749c55 were cancelled, never counted
+successful, to free CI capacity. NEXT_ACTION: execute the new guest fixture,
+inspect final-head CI and fix real failures; panel SQL/TCP multi-user load and
+full Linux service/tunnel recovery plus release gates remain.
+
 Most recent: fair publication pushed as 63749c55; its CI is pending inspection.
 Local red→green TCP regression additionally proves that packet activity alone
 must not refresh an old ACK RTT/jitter. Correction preserves counter-only

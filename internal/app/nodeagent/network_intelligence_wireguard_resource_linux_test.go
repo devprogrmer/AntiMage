@@ -29,6 +29,19 @@ import (
 // real encrypted client -> node -> downstream UDP echo path with capture off
 // and on. It runs only in the disposable CI guest and uses fixture-owned links.
 func TestNetworkIntelligenceWireGuardForwardingResourceComparison(t *testing.T) {
+	runWireGuardForwardingResourceComparison(t, false)
+}
+
+// Separate paced workload crosses the real five-second background timer.
+// It supplements, never replaces or relaxes, the unpaced forwarding benchmark.
+func TestNetworkIntelligenceWireGuardHistoryResourceComparison(t *testing.T) {
+	if os.Getenv("ANTIMAGE_NI_WG_HISTORY_RESOURCE_E2E") != "1" {
+		t.Skip("requires disposable sustained history/forwarding fixture")
+	}
+	runWireGuardForwardingResourceComparison(t, true)
+}
+
+func runWireGuardForwardingResourceComparison(t *testing.T, historyLoad bool) {
 	if os.Getenv("ANTIMAGE_NI_WG_RESOURCE_E2E") != "1" {
 		t.Skip("opt-in isolated WireGuard forwarding benchmark")
 	}
@@ -122,7 +135,7 @@ func TestNetworkIntelligenceWireGuardForwardingResourceComparison(t *testing.T) 
 
 	readyFile := filepath.Join(t.TempDir(), "udp-echo-ready")
 	serverUsageFile := filepath.Join(t.TempDir(), "udp-echo-usage.json")
-	serverCode := `import json,os,resource,signal,socket
+	serverCode := `import json,os,resource,signal,socket,struct
 baseline=resource.getrusage(resource.RUSAGE_SELF)
 def report(_signal,_frame):
  global baseline
@@ -138,10 +151,26 @@ s.setsockopt(socket.SOL_SOCKET,socket.SO_RCVBUF,16777216)
 s.bind(('198.18.111.2',int(os.environ['ANTIMAGE_NI_WG_RESOURCE_PORT'])))
 open(os.environ['ANTIMAGE_NI_WG_RESOURCE_READY'],'w').write('ready')
 while True:
- d,a=s.recvfrom(65535); s.sendto(d,a)
+ d,a=s.recvfrom(65535)
+ if os.environ.get('ANTIMAGE_NI_HISTORY_LOAD')=='1':
+  if len(d)!=1024 or d[:8]!=struct.pack('!HHI',1,1004,0x2112a442): raise RuntimeError('invalid fixture STUN request')
+  mapped=struct.pack('!HHBBHI',0x20,8,0,1,a[1]^0x2112,struct.unpack('!I',socket.inet_aton(a[0]))[0]^0x2112a442)
+  d=b'\x01\x01'+d[2:20]+mapped+struct.pack('!HH',0x0026,988)+b'x'*988
+ s.sendto(d,a)
 `
+	if !historyLoad {
+		// Keep the original unpaced echo loop free of protocol/env branching.
+		prefix, _, found := strings.Cut(serverCode, "while True:\n")
+		if !found {
+			t.Fatal("missing benchmark echo loop")
+		}
+		serverCode = prefix + "while True:\n d,a=s.recvfrom(65535); s.sendto(d,a)\n"
+	}
 	echo := exec.CommandContext(ctx, "ip", "netns", "exec", "ni-wg-load-dest", "python3", "-u", "-c", serverCode)
 	echo.Env = append(os.Environ(), "ANTIMAGE_NI_WG_RESOURCE_PORT=39117", "ANTIMAGE_NI_WG_RESOURCE_READY="+readyFile, "ANTIMAGE_NI_WG_RESOURCE_USAGE="+serverUsageFile)
+	if historyLoad {
+		echo.Env = append(echo.Env, "ANTIMAGE_NI_HISTORY_LOAD=1")
+	}
 	if err := echo.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +193,37 @@ while True:
 		}
 	}
 
-	clientCode := `import json,resource,socket,struct,sys,time
+	clientCode := `import json,os,resource,socket,struct,sys,time
+n=int(sys.argv[1]); port=int(sys.argv[2]); s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM)
+s.setsockopt(socket.SOL_SOCKET,socket.SO_RCVBUF,16777216); start=time.perf_counter(); seen=set()
+history=os.environ.get('ANTIMAGE_NI_HISTORY_LOAD')=='1'
+for first in range(0,n,64):
+ if history:
+  remaining=start+6.0*first/n-time.perf_counter()
+  if remaining>0: time.sleep(remaining)
+ target=set(range(first,min(n,first+64)))
+ for i in target:
+  payload=struct.pack('!I',i)+b'x'*1020
+  if history: payload=struct.pack('!HHIIQHH',1,1004,0x2112a442,i,0x1020304050607080,0x0026,1000)+b'x'*1000
+  s.sendto(payload,('198.18.111.2',port))
+ deadline=time.perf_counter()+0.05
+ while not target.issubset(seen):
+  remaining=deadline-time.perf_counter()
+  if remaining<=0: break
+  s.settimeout(remaining)
+  try: data,_=s.recvfrom(2048)
+  except socket.timeout: break
+  if history:
+   if len(data)!=1024 or data[:8]!=struct.pack('!HHI',0x101,1004,0x2112a442): raise RuntimeError('invalid fixture STUN response')
+   seen.add(struct.unpack('!I',data[8:12])[0])
+  elif len(data)>=4: seen.add(struct.unpack('!I',data[:4])[0])
+elapsed=time.perf_counter()-start; usage=resource.getrusage(resource.RUSAGE_SELF)
+wire_bytes=(n+len(seen))*1024
+print(json.dumps({'sent':n,'received':len(seen),'lost':n-len(seen),'loss_pct':100.0*(n-len(seen))/n,'elapsed_ms':elapsed*1000,'wire_packet_rate_pps':2*len(seen)/elapsed,'wire_throughput_mbps':wire_bytes*8/(elapsed*1000000),'wire_bytes_both_directions':wire_bytes,'client_cpu_ms':(usage.ru_utime+usage.ru_stime)*1000,'client_maxrss_kb':usage.ru_maxrss}))
+`
+	if !historyLoad {
+		// Original workload and 50ms per-batch deadline remain unchanged.
+		clientCode = `import json,resource,socket,struct,sys,time
 n=int(sys.argv[1]); port=int(sys.argv[2]); s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM)
 s.setsockopt(socket.SOL_SOCKET,socket.SO_RCVBUF,16777216); start=time.perf_counter(); seen=set()
 for first in range(0,n,64):
@@ -182,6 +241,7 @@ elapsed=time.perf_counter()-start; usage=resource.getrusage(resource.RUSAGE_SELF
 wire_bytes=(n+len(seen))*1024
 print(json.dumps({'sent':n,'received':len(seen),'lost':n-len(seen),'loss_pct':100.0*(n-len(seen))/n,'elapsed_ms':elapsed*1000,'wire_packet_rate_pps':2*len(seen)/elapsed,'wire_throughput_mbps':wire_bytes*8/(elapsed*1000000),'wire_bytes_both_directions':wire_bytes,'client_cpu_ms':(usage.ru_utime+usage.ru_stime)*1000,'client_maxrss_kb':usage.ru_maxrss}))
 `
+	}
 	type trial struct {
 		Monitoring               bool               `json:"monitoring"`
 		Sent                     int                `json:"sent"`
@@ -213,6 +273,8 @@ print(json.dumps({'sent':n,'received':len(seen),'lost':n-len(seen),'loss_pct':10
 		MemAvailableBeforeBytes  uint64             `json:"guest_mem_available_before_bytes"`
 		MemAvailableAfterBytes   uint64             `json:"guest_mem_available_after_bytes"`
 		MemTotalBytes            uint64             `json:"guest_mem_total_bytes"`
+		BackgroundHistorySamples int                `json:"background_history_samples"`
+		HistoryTelemetryBytes    int                `json:"history_telemetry_bytes"`
 	}
 
 	measure := func(enabled bool) trial {
@@ -246,6 +308,8 @@ print(json.dumps({'sent':n,'received':len(seen),'lost':n-len(seen),'loss_pct':10
 		var capture *ni.SessionCapture
 		var statsMu sync.Mutex
 		var captureStats ni.CaptureStatistics
+		var historyAgent *Server
+		var stopHistory func()
 		if enabled {
 			binding := ni.Binding{NodeID: 701, Interface: "niuwg", Address: netip.MustParseAddr("10.211.111.2"), UserID: 42, Session: "isolated-wg-resource-peer", Generation: 1, Since: time.Now().UTC().Add(-time.Second)}
 			if err := tracker.Bind(binding); err != nil {
@@ -263,6 +327,14 @@ print(json.dumps({'sent':n,'received':len(seen),'lost':n-len(seen),'loss_pct':10
 					t.Errorf("capture stop: %v", err)
 				}
 			}()
+			if historyLoad {
+				historyAgent = New(Config{NetworkIntelligenceEnabled: true, NetworkHistoryPersistence: true, DataDir: t.TempDir()})
+				// No goroutine starts in New. Install the same real capture tracker
+				// before starting the production sampler, then join before teardown.
+				historyAgent.networkIntelligenceTracker = tracker
+				stopHistory = historyAgent.startNetworkHistorySampler(ctx)
+				defer func() { stopHistory(); historyAgent.stopNetworkIntelligence() }()
+			}
 		}
 		beforeCounters, _, err := readNetworkInfrastructure()
 		if err != nil {
@@ -279,6 +351,9 @@ print(json.dumps({'sent':n,'received':len(seen),'lost':n-len(seen),'loss_pct':10
 			t.Fatal(err)
 		}
 		client := exec.CommandContext(ctx, "ip", "netns", "exec", "ni-wg-load-client", "python3", "-c", clientCode, "5000", "39117")
+		if historyLoad {
+			client.Env = append(os.Environ(), "ANTIMAGE_NI_HISTORY_LOAD=1")
+		}
 		output, err := client.CombinedOutput()
 		if err != nil {
 			t.Fatalf("WireGuard UDP forwarding workload failed: %v: %s", err, strings.TrimSpace(string(output)))
@@ -305,6 +380,23 @@ print(json.dumps({'sent':n,'received':len(seen),'lost':n-len(seen),'loss_pct':10
 			result.AttributedFlows = len(flows)
 			for _, flow := range flows {
 				result.FlowObservedPackets += flow.UploadPackets + flow.DownloadPackets
+			}
+			if historyAgent != nil {
+				stopHistory()
+				// Read retained samples with no live flows: this cannot create
+				// the history whose existence the assertion is checking.
+				history := historyAgent.networkIntelligenceHistory.Snapshot(nil, tracker.Epoch(), time.Now().UTC())
+				result.BackgroundHistorySamples = len(history.UDPPoints)
+				encoded, _ := json.Marshal(history)
+				result.HistoryTelemetryBytes = len(encoded)
+				if len(history.UDPPoints) == 0 {
+					t.Fatal("production background timer did not retain matched UDP quality during forwarding")
+				}
+				for _, point := range history.UDPPoints {
+					if point.NodeID != 701 || point.UserID != 42 || point.Method != "udp_transaction_observation" || point.TransactionRTT == nil || *point.TransactionRTT <= 0 || point.PacketLoss != nil {
+						t.Fatalf("invalid real forwarding history: %+v", point)
+					}
+				}
 			}
 			// Stop reports final socket counters. Save flows before Stop revokes them.
 			if err := capture.Stop(); err != nil && !errors.Is(err, context.Canceled) {
@@ -370,6 +462,9 @@ print(json.dumps({'sent':n,'received':len(seen),'lost':n-len(seen),'loss_pct':10
 	// Send a short warm-up first to establish the encrypted peer handshake and
 	// populate route/neighbour state outside the measured paired trials.
 	warmup := exec.CommandContext(ctx, "ip", "netns", "exec", "ni-wg-load-client", "python3", "-c", clientCode, "100", "39117")
+	if historyLoad {
+		warmup.Env = append(os.Environ(), "ANTIMAGE_NI_HISTORY_LOAD=1")
+	}
 	output, err := warmup.CombinedOutput()
 	if err != nil {
 		t.Fatalf("WireGuard warm-up failed: %v: %s", err, output)
@@ -427,6 +522,7 @@ print(json.dumps({'sent':n,'received':len(seen),'lost':n-len(seen),'loss_pct':10
 	throughputChangePct := (onMbps - offMbps) / offMbps * 100
 	summary, _ := json.Marshal(map[string]any{
 		"benchmark":                      "real_encrypted_wireguard_forwarding",
+		"paced_history_load":             historyLoad,
 		"baseline_off_trials":            offTrials,
 		"monitoring_on_trials":           onTrials,
 		"median_baseline_wire_pps":       offPPS,

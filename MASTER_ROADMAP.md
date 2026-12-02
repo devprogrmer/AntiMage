@@ -2,6 +2,21 @@
 
 ## Current continuation — durable UDP history and alerts, 2026-12-02
 
+New independent load validation: a separate six-second paced STUN/WireGuard
+OFF/ON fixture now forces the production five-second node history timer to run
+under real traffic. The original unpaced 5000-packet workload, 50ms deadline and
+exact-count/zero-loss assertions remain intact. The additional fixture requires
+retained measured UDP rows after sampling stops and all live flows are omitted
+from the history read; no final read can manufacture that evidence. It reports
+CPU/RSS/heap, history sample/telemetry counts, packet rate and capture/NIC drops.
+Linux amd64 cross-build and fixture Python syntax/1024-byte protocol layout
+checks pass locally. Actual execution is pending; see
+docs/network-intelligence-history-load-fixture.md. This measures node sampling,
+not panel SQL load or peak throughput; those gates remain distinct.
+CI obsolete PR Build/native runs 46894705579/46894705644 and
+46897452912/46897452481 were explicitly cancelled to free capacity for current
+head validation, not counted as passes. Completed evidence is retained.
+
 Latest follow-up: publication rotation was pushed as 63749c55. Another
 red→green regression found that new TCP activity/retransmissions could also
 re-publish an already observed ACK timing window. Local correction now requires
