@@ -16,8 +16,9 @@ type latencySample struct {
 // QualitySummary describes TCP ACK timing at the capture observation point.
 // Nil durations mean no valid samples. Packet loss has no inferred value.
 type QualitySummary struct {
-	Method         string `json:"method"`
-	Samples        int    `json:"samples"`
+	Method         string     `json:"method"`
+	Samples        int        `json:"samples"`
+	MeasurementAt  *time.Time `json:"measurement_at,omitempty"`
 	Min, Mean, Max *time.Duration
 	P50, P95, P99  *time.Duration
 	// Jitter is the mean absolute difference between consecutive valid RTTs.
@@ -59,6 +60,7 @@ func (q *QualityWindow) Snapshot(now time.Time) QualitySummary {
 	values := make([]time.Duration, 0, q.count)
 	var mean, jitter float64
 	var previous time.Duration
+	var latest time.Time
 	start := (q.next - q.count + len(q.samples)) % len(q.samples)
 	for i := 0; i < q.count; i++ {
 		sample := q.samples[(start+i)%len(q.samples)]
@@ -66,6 +68,7 @@ func (q *QualityWindow) Snapshot(now time.Time) QualitySummary {
 			continue
 		}
 		values = append(values, sample.rtt)
+		latest = sample.at
 		mean += (float64(sample.rtt) - mean) / float64(len(values))
 		if len(values) > 1 {
 			difference := math.Abs(float64(sample.rtt) - float64(previous))
@@ -77,6 +80,7 @@ func (q *QualityWindow) Snapshot(now time.Time) QualitySummary {
 	if len(values) == 0 {
 		return result
 	}
+	result.MeasurementAt = &latest
 	sort.Slice(values, func(i, j int) bool { return values[i] < values[j] })
 	duration := func(value time.Duration) *time.Duration { return &value }
 	percentile := func(percent float64) *time.Duration {

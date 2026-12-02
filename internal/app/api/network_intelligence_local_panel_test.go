@@ -20,7 +20,7 @@ func TestNetworkLiveBrowserAgainstLocalNode(t *testing.T) {
 	}
 	dir := t.TempDir()
 	t.Setenv("ANTIMAGE_DATA_DIR", dir)
-	s, err := New(Config{Database: "sqlite:///" + filepath.ToSlash(path), CertificateBase: filepath.Join(dir, "certificates"), NetworkIntelligenceEnabled: true})
+	s, err := New(Config{Database: "sqlite:///" + filepath.ToSlash(path), CertificateBase: filepath.Join(dir, "certificates"), NetworkIntelligenceEnabled: true, NetworkHistoryPersistence: true})
 	if err != nil {
 		t.Fatal(err)
 	}

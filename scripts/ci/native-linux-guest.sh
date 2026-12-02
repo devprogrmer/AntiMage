@@ -136,7 +136,9 @@ if [ "$1" = network-intelligence ]; then
     bin/networkintelligence-resource.test -test.run '^TestCaptureResourceComparison$' -test.v \
     | tee evidence/network-intelligence-resource.log
   bin/api.test -test.v -test.run '^TestNetworkOptimizationAuditRollbackIsIdempotent$'
-  bin/nodeagent.test -test.v -test.run 'TestNetworkIntelligence|TestNetworkInfrastructure'
+  bin/nodeagent.test -test.v -test.run 'TestNetworkIntelligence|TestNetworkInfrastructure|TestNetworkHistory'
+  bin/nodeagent-resource.test -test.run '^$' -test.bench '^BenchmarkNetworkHistorySamplerUDP$' -test.benchmem -test.benchtime=1s \
+    | tee evidence/network-intelligence-udp-history-resource.log
   ANTIMAGE_NI_WG_RESOURCE_E2E=1 bin/nodeagent-resource.test -test.run '^TestNetworkIntelligenceWireGuardForwardingResourceComparison$' -test.v \
     | tee evidence/network-intelligence-wireguard-forwarding-resource.log
   ANTIMAGE_NI_WG_RESOURCE_E2E=1 ANTIMAGE_NI_WG_PROFILE=1 bin/nodeagent-resource.test \

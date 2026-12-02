@@ -84,6 +84,9 @@ func TestNetworkHistoryNativeBackupRestoreExternalDatabase(t *testing.T) {
 		if err := (&ni.HistoryRepository{DB: source}).Add(ctx, ni.DurableQualityPoint{NodeID: 7, UserID: user, ObservedAt: now, ACKRTTMilliseconds: &sourceRTT}, now); err != nil {
 			t.Fatal(err)
 		}
+		if err := (&ni.HistoryRepository{DB: source, IncludeUDP: true}).AddUDP(ctx, ni.DurableUDPQualityPoint{NodeID: 7, UserID: user, Leg: "upload", ObservedAt: now, TransactionRTTMilliseconds: &sourceRTT, Samples: 2}, now); err != nil {
+			t.Fatal(err)
+		}
 	}
 	sourceDir, targetDir := t.TempDir(), t.TempDir()
 	for _, dir := range []string{sourceDir, targetDir} {
@@ -120,6 +123,13 @@ func TestNetworkHistoryNativeBackupRestoreExternalDatabase(t *testing.T) {
 		if err := target.QueryRowContext(ctx, "SELECT COUNT(*) FROM network_quality_history").Scan(&count); err != nil || count != wantCount {
 			t.Fatalf("history count=%d err=%v", count, err)
 		}
+		udp, err := (&ni.HistoryRepository{DB: target, IncludeUDP: true}).ListUDP(ctx, 7, 42, now.Add(-time.Hour))
+		if err != nil || len(udp) != 1 || udp[0].TransactionRTTMilliseconds == nil || *udp[0].TransactionRTTMilliseconds != wantRTT || udp[0].Leg != "upload" || udp[0].Samples != 2 || !udp[0].ObservedAt.Equal(now) {
+			t.Fatalf("UDP history changed: %+v %v", udp, err)
+		}
+		if err := target.QueryRowContext(ctx, "SELECT COUNT(*) FROM network_udp_quality_history").Scan(&count); err != nil || count != wantCount {
+			t.Fatalf("UDP history count=%d err=%v", count, err)
+		}
 	}
 	assertState(sourceRTT, 123456, 2)
 	other, err := (&ni.HistoryRepository{DB: target}).List(ctx, 7, 43, now.Add(-time.Hour))
@@ -129,8 +139,12 @@ func TestNetworkHistoryNativeBackupRestoreExternalDatabase(t *testing.T) {
 	// An actual file-restore failure after SQL import must roll the entire
 	// destination history/accounting snapshot back, not merely reject the file.
 	exec(target, "DELETE FROM network_quality_history")
+	exec(target, "DELETE FROM network_udp_quality_history")
 	exec(target, "UPDATE users SET used_traffic=2222 WHERE id=42")
 	changed := 77.0
+	if err := (&ni.HistoryRepository{DB: target, IncludeUDP: true}).AddUDP(ctx, ni.DurableUDPQualityPoint{NodeID: 7, UserID: 42, Leg: "upload", ObservedAt: now, TransactionRTTMilliseconds: &changed, Samples: 2}, now); err != nil {
+		t.Fatal(err)
+	}
 	if err := (&ni.HistoryRepository{DB: target}).Add(ctx, ni.DurableQualityPoint{NodeID: 7, UserID: 42, ObservedAt: now, ACKRTTMilliseconds: &changed}, now); err != nil {
 		t.Fatal(err)
 	}

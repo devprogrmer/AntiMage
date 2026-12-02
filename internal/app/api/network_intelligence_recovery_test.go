@@ -65,9 +65,12 @@ func runPanelRecoveryPhase(t *testing.T, dir, phase string) {
 		}
 		now := time.Now().UTC().Truncate(time.Millisecond)
 		value := 42.5
-		repo := &ni.HistoryRepository{DB: s.db}
+		repo := &ni.HistoryRepository{DB: s.db, IncludeUDP: true}
 		for _, user := range []int64{42, 43} {
 			if err := repo.Add(ctx, ni.DurableQualityPoint{NodeID: 7, UserID: user, ObservedAt: now, ACKRTTMilliseconds: &value}, now); err != nil {
+				t.Fatal(err)
+			}
+			if err := repo.AddUDP(ctx, ni.DurableUDPQualityPoint{NodeID: 7, UserID: user, Leg: "download", ObservedAt: now, TransactionRTTMilliseconds: &value, Samples: 2}, now); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -83,7 +86,7 @@ func runPanelRecoveryPhase(t *testing.T, dir, phase string) {
 		if err := os.WriteFile(archivePath, raw, 0600); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := s.db.Exec(`DELETE FROM network_quality_history; UPDATE users SET used_traffic=999999 WHERE id=42`); err != nil {
+		if _, err := s.db.Exec(`DELETE FROM network_quality_history; DELETE FROM network_udp_quality_history; UPDATE users SET used_traffic=999999 WHERE id=42`); err != nil {
 			t.Fatal(err)
 		}
 		if err := os.WriteFile(configuration, []byte("ANTIMAGE_NETWORK_INTELLIGENCE_ENABLED=true\n"), 0600); err != nil {
@@ -122,6 +125,13 @@ func runPanelRecoveryPhase(t *testing.T, dir, phase string) {
 		}
 		if err := json.Unmarshal(history.Points[0], &point); err != nil || point.UserID != 42 || point.RTT == nil || *point.RTT != 42.5 {
 			t.Fatal("cross-user or changed restored fixture history", point, err)
+		}
+		if len(history.UDPPoints) != 1 {
+			t.Fatalf("UDP history lost: %s", response.Body)
+		}
+		udp := history.UDPPoints[0]
+		if udp.UserID != 42 || udp.NodeID != 7 || udp.Leg != "download" || udp.Method != "udp_transaction_observation" || udp.TransactionRTT == nil || *udp.TransactionRTT != 42.5 || udp.Samples != 2 || udp.PacketLoss != nil {
+			t.Fatalf("UDP scope or measurement changed after restore: %+v", udp)
 		}
 	default:
 		t.Fatal("invalid recovery phase")

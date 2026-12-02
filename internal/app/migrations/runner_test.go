@@ -53,6 +53,7 @@ func TestRunMigrationsFreshSQLiteAndDoubleRun(t *testing.T) {
 	if !version.HasGoose || version.GooseVersion != latestGooseVersion {
 		t.Fatalf("unexpected version after first run: %#v", version)
 	}
+	assertTableColumns(t, ctx, db, "sqlite", "network_udp_quality_history", []string{"node_id", "user_id", "leg", "observed_at", "transaction_rtt_ms", "jitter_ms", "samples"})
 	assertTableColumns(t, ctx, db, "sqlite", "admins", []string{"id", "username", "created_by", "role", "permissions", "status", "created_traffic", "delete_user_usage_limit"})
 	assertTableColumns(t, ctx, db, "sqlite", "admin_api_keys", []string{"id", "admin_id", "key_hash", "created_at", "expires_at", "last_used_at", "scope"})
 	assertTableColumns(t, ctx, db, "sqlite", "node_accounting_alerts", []string{"node_id", "node_name", "protocol", "kind", "opened_at", "resolved_at", "read_at"})
@@ -487,6 +488,21 @@ func TestDetectGooseVersion(t *testing.T) {
 	if !version.HasGoose || version.GooseVersion != latestGooseVersion {
 		t.Fatalf("unexpected goose version: %#v", version)
 	}
+}
+
+func TestPreGooseVersion95SchemaStillRunsUDPHistoryMigration(t *testing.T) {
+	ctx := context.Background()
+	db := openSQLiteTestDB(t)
+	if err := RunMigrationsTo(ctx, db, "sqlite", 95); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, `DROP TABLE goose_db_version`); err != nil {
+		t.Fatal(err)
+	}
+	if err := RunMigrations(ctx, db, "sqlite"); err != nil {
+		t.Fatal(err)
+	}
+	assertTableColumns(t, ctx, db, "sqlite", "network_udp_quality_history", []string{"node_id", "user_id", "leg", "observed_at", "transaction_rtt_ms", "jitter_ms", "samples"})
 }
 
 func TestPreGooseVersion45SchemaStillRunsHostFinalMaskMigration(t *testing.T) {

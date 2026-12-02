@@ -12,7 +12,7 @@ func (s *Server) startNetworkHistoryWorkers(ctx context.Context) {
 	if !s.cfg.networkHistoryWorkersEnabled() || s.db == nil {
 		return
 	}
-	repo := &ni.HistoryRepository{DB: s.db}
+	repo := &ni.HistoryRepository{DB: s.db, IncludeUDP: s.networkUDPHistoryAvailable}
 	go s.runNetworkHistoryCollector(ctx, repo)
 	go runNetworkHistoryRetention(ctx, repo)
 }

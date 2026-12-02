@@ -9,6 +9,7 @@ export type NetworkPresence = {
 	last_seen_at: string;
 };
 export type ACKQuality = {
+	measurement_at?: string;
 	samples: number;
 	mean_ms: number | null;
 	p95_ms: number | null;
@@ -48,6 +49,8 @@ export type NetworkFlow = {
 	} | null;
 };
 export type NetworkSnapshot = {
+	alerts?: { node_id: number; user_id?: number; observed_at: string; finding: DiagnosticFinding }[];
+	alerts_truncated?: boolean;
 	node_resources?: {
 		memory_used_bytes: number;
 		memory_total_bytes: number;
@@ -100,6 +103,20 @@ export type NetworkHistory = {
 	collection: string;
 	truncated: boolean;
 	points: NetworkHistoryPoint[];
+	udp_points?: UDPHistoryPoint[];
+};
+
+export type UDPHistoryPoint = {
+	node_id: number;
+	user_id: number;
+	at: string;
+	method: "udp_transaction_observation";
+	leg: "upload" | "download";
+	transaction_rtt_ms: number | null;
+	jitter_ms: number | null;
+	samples: number;
+	packet_loss: null;
+	findings: DiagnosticFinding[];
 };
 export const getNetworkHistory = (
 	nodeID: number,

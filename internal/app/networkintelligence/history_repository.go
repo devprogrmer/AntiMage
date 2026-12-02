@@ -13,7 +13,10 @@ import (
 // must provide a single authoritative sampling worker before enabling writes.
 type HistoryRepository struct {
 	DB *sql.DB
-	mu sync.Mutex
+	// Set only by migrated current-panel adapters. Legacy TCP-only adapters
+	// retain their old-schema contract; current writers share one admission cap.
+	IncludeUDP bool
+	mu         sync.Mutex
 }
 
 type DurableQualityPoint struct {
@@ -31,8 +34,7 @@ func validMilliseconds(v *float64) bool {
 func (r *HistoryRepository) Prune(ctx context.Context, now time.Time) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	_, err := r.DB.ExecContext(ctx, "DELETE FROM network_quality_history WHERE observed_at < ?", now.Add(-7*24*time.Hour).UnixMilli())
-	return err
+	return r.pruneHistory(ctx, r.DB, now)
 }
 
 // Add stores endpoint-free aggregates with seven-day retention and a hard
@@ -48,7 +50,7 @@ func (r *HistoryRepository) Add(ctx context.Context, p DurableQualityPoint, now 
 		return err
 	}
 	defer tx.Rollback()
-	if _, err = tx.ExecContext(ctx, "DELETE FROM network_quality_history WHERE observed_at < ?", now.Add(-7*24*time.Hour).UnixMilli()); err != nil {
+	if err = r.pruneHistory(ctx, tx, now); err != nil {
 		return err
 	}
 	var existing int
@@ -60,7 +62,7 @@ func (r *HistoryRepository) Add(ctx context.Context, p DurableQualityPoint, now 
 		return err
 	}
 	var count int
-	if err = tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM network_quality_history").Scan(&count); err != nil {
+	if count, err = r.historyCount(ctx, tx); err != nil {
 		return err
 	}
 	if count >= 100000 {

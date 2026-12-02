@@ -15,9 +15,12 @@ import (
 type networkHistoryScope struct{ node, user int64 }
 
 type networkHistorySampler struct {
-	mu      sync.Mutex
-	history *ni.QualityHistory
-	last    map[networkHistoryScope]time.Time
+	mu         sync.Mutex
+	history    *ni.QualityHistory
+	last       map[networkHistoryScope]time.Time
+	udpLast    map[udpHistoryScope]time.Time
+	udpPoints  []ni.UDPHistoryPoint
+	udpLimited bool
 }
 
 type networkHistoryPoint struct {
@@ -36,6 +39,7 @@ type networkHistorySnapshot struct {
 	Collection string                `json:"collection"`
 	Truncated  bool                  `json:"truncated"`
 	Points     []networkHistoryPoint `json:"points"`
+	UDPPoints  []ni.UDPHistoryPoint  `json:"udp_points,omitempty"`
 }
 
 type networkHistoryAggregate struct {
@@ -48,7 +52,8 @@ type networkHistoryAggregate struct {
 }
 
 // Snapshot samples observed account quality at most every five seconds. It is
-// query-driven and volatile. Poll timestamps never become observation times.
+// volatile, with an optional bounded background sampler. Poll timestamps never
+// become observation times.
 func (s *networkHistorySampler) Snapshot(flows []ni.Flow, epoch string, now time.Time) networkHistorySnapshot {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -146,10 +151,20 @@ func (s *networkHistorySampler) Snapshot(flows []ni.Flow, epoch string, now time
 		}
 		return result.Points[i].At.After(result.Points[j].At)
 	})
-	result.Truncated = len(result.Points) > 128
-	if result.Truncated {
-		result.Points = result.Points[:128]
+	result.UDPPoints = s.udpSnapshot(flows, now)
+	tcpLimit, udpLimit := 128, 128
+	if len(result.Points) > 0 && len(result.UDPPoints) > 0 {
+		tcpLimit = 64
+		udpLimit = 64
 	}
+	result.Truncated = len(result.Points) > tcpLimit || len(result.UDPPoints) > udpLimit || s.udpLimited
+	if len(result.Points) > tcpLimit {
+		result.Points = result.Points[:tcpLimit]
+	}
+	if len(result.UDPPoints) > udpLimit {
+		result.UDPPoints = result.UDPPoints[:udpLimit]
+	}
+	result.UDPPoints = append([]ni.UDPHistoryPoint(nil), result.UDPPoints...)
 	return result
 }
 

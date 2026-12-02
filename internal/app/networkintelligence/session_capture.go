@@ -174,7 +174,7 @@ func milliseconds(s QualitySummary) LatencyMilliseconds {
 		v := float64(*d) / float64(time.Millisecond)
 		return &v
 	}
-	return LatencyMilliseconds{s.Samples, convert(s.Min), convert(s.Mean), convert(s.Max), convert(s.P50), convert(s.P95), convert(s.P99), convert(s.Jitter)}
+	return LatencyMilliseconds{Samples: s.Samples, Min: convert(s.Min), Mean: convert(s.Mean), Max: convert(s.Max), P50: convert(s.P50), P95: convert(s.P95), P99: convert(s.P99), Jitter: convert(s.Jitter), MeasurementAt: s.MeasurementAt}
 }
 
 func (c *SessionCapture) observeTCP(tuple Tuple, packet CapturedPacket, deferred bool) *TCPFlowQuality {

@@ -1,5 +1,10 @@
 {
 	"networkIntelligence": {
+		"evidenceAlerts": "Observed network alerts", "evidenceAlertsLimit": "Recent measured evidence, not a confirmed cause of lag. Alerts clear when observations are no longer available.", "evidenceAlertsTruncated": "Alert display limit reached; inspect individual users for more evidence.", "diagnosticResults": "Diagnostic results",
+		"udpHistoryTitle": "Observed UDP transaction history", "udpHistorySamples": "UDP observed samples", "udpHistoryLeg": "Request direction",
+		"udpHistoryUpload": "UDP upload transaction RTT", "udpHistoryDownload": "UDP download transaction RTT",
+		"udpHistoryUploadVariation": "UDP upload RTT variation", "udpHistoryDownloadVariation": "UDP download RTT variation",
+		"udpHistoryLimit": "Weighted matched transaction timing; not in-game ping. Sample counts refer to rolling measurement windows. Packet loss: N/A.",
 		"exchangeDestination": "Node → destination RTT", "exchangeClient": "Node → client RTT", "exchangeVariation": "RTT variation (upload / download)",
 		"detectionEvidence": "Detection evidence", "timingSamples": "Samples", "samplingLimited": "Sampling limited",
 		"udpExchangeOnly": "UDP transaction timing; not in-game ping. Packet loss: N/A.",

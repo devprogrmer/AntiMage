@@ -32,6 +32,19 @@ func TestLoadConfigNetworkOptimizationIsDefaultOff(t *testing.T) {
 	}
 }
 
+func TestLoadConfigNetworkHistoryPersistenceIndependent(t *testing.T) {
+	for _, parent := range []string{"false", "true"} {
+		for _, value := range []string{"", "false", "true", "TRUE", "invalid"} {
+			t.Setenv("ANTIMAGE_NETWORK_INTELLIGENCE_ENABLED", parent)
+			t.Setenv("ANTIMAGE_NETWORK_HISTORY_PERSISTENCE", value)
+			cfg := LoadConfig()
+			if cfg.NetworkIntelligenceEnabled != (parent == "true") || cfg.NetworkHistoryPersistence != (value == "true" || value == "TRUE") {
+				t.Fatalf("independent flags parent=%q history=%q: %+v", parent, value, cfg)
+			}
+		}
+	}
+}
+
 func TestConfiguredNodeVersion(t *testing.T) {
 	metadataPath := filepath.Join(t.TempDir(), ".binary-release.json")
 	if err := os.WriteFile(metadataPath, []byte(`{"tag":"dev-ad4bf47"}`), 0o600); err != nil {

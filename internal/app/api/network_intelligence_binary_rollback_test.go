@@ -48,6 +48,9 @@ func TestNetworkIntelligencePanelBinaryVersionRollback(t *testing.T) {
 	if err := (&ni.HistoryRepository{DB: s.db}).Add(context.Background(), ni.DurableQualityPoint{NodeID: 7, UserID: 42, ObservedAt: now, ACKRTTMilliseconds: &value}, now); err != nil {
 		t.Fatal(err)
 	}
+	if err := (&ni.HistoryRepository{DB: s.db, IncludeUDP: true}).AddUDP(context.Background(), ni.DurableUDPQualityPoint{NodeID: 7, UserID: 42, Leg: "upload", ObservedAt: now, TransactionRTTMilliseconds: &value, Samples: 2}, now); err != nil {
+		t.Fatal(err)
+	}
 	defer s.db.Close()
 	reservation, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
@@ -141,6 +144,11 @@ func TestNetworkIntelligencePanelBinaryVersionRollback(t *testing.T) {
 			}
 			if err := json.Unmarshal(history.Points[0], &point); err != nil || point.Value == nil || *point.Value != value {
 				t.Fatal("stored fixture changed across binary rollback", err)
+			}
+			if phase.binary == current {
+				if len(history.UDPPoints) != 1 || history.UDPPoints[0].TransactionRTT == nil || *history.UDPPoints[0].TransactionRTT != value || history.UDPPoints[0].UserID != 42 || history.UDPPoints[0].Method != "udp_transaction_observation" {
+					t.Fatalf("%s lost UDP history after additive migration/rollback: %+v", phase.name, history.UDPPoints)
+				}
 			}
 		}
 		t.Logf("phase %s passed", phase.name)

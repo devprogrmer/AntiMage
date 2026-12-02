@@ -1,5 +1,22 @@
 # Anti-Mage Network Intelligence project state
 
+2026-12-02 latest: durable UDP history and automatic evidence alerts are now
+implemented locally (migration 96), separately from TCP ACK history. Real local
+node/mTLS/API/SQLite/browser integration passes, including visible automatic
+alerts; four-process backup/restart and actual old-binary rollback preserve UDP,
+TCP and accounting. All affected Go package suites pass locally; latest
+migration suite passes with schema-95 metadata-loss upgrade regression.
+Dashboard builds; 121 frontend tests pass sequentially after one parallel
+Router.session timeout. No assertion/timeout was weakened. Windows sampler
+microbenchmark: 0.421/1.050/3.900 ms for 8/128/4096 flows per sample; not a Linux
+forwarding result. Linux-only guest-owner test fails on Windows os.killpg and
+must run in CI. Native MySQL/MariaDB recovery coverage includes new UDP rows but
+has not executed on this code yet. Defaults remain off; no Production actions.
+NEXT_ACTION: review/commit/push this batch, inspect new database/race/browser/
+benchmark CI, fix failures and reconcile remaining Stage 0–15 release gates.
+User has no game-client test environment; do not claim that criterion passed.
+PR remains Draft; merge authorization remains conditional on actual completion.
+
 2026-12-02 update: actual native history backup/restore and failed-file automatic
 rollback passed on MySQL and MariaDB (run 46866283251); SQLite matrix passed too.
 Found/fixed a separate history bug with a red→green regression: UDP could advance

@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strconv"
 	"time"
@@ -27,7 +28,7 @@ func (s *Server) handleNetworkIntelligenceHistory(w http.ResponseWriter, r *http
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancel()
 	if s.cfg.NetworkHistoryPersistence {
-		repo := &ni.HistoryRepository{DB: s.db}
+		repo := &ni.HistoryRepository{DB: s.db, IncludeUDP: s.networkUDPHistoryAvailable}
 		points, err := repo.List(ctx, nodeID, userID, time.Now().Add(-7*24*time.Hour))
 		if err != nil {
 			writeError(w, http.StatusServiceUnavailable, "Network history unavailable")
@@ -50,6 +51,15 @@ func (s *Server) handleNetworkIntelligenceHistory(w http.ResponseWriter, r *http
 			}
 			result.Points = append(result.Points, row)
 		}
+		udp, err := repo.ListUDP(ctx, nodeID, userID, time.Now().Add(-7*24*time.Hour))
+		if err != nil {
+			writeError(w, http.StatusServiceUnavailable, "Network history unavailable")
+			return
+		}
+		for _, p := range udp {
+			result.UDPPoints = append(result.UDPPoints, ni.UDPHistorySample(p))
+		}
+		result.Truncated = result.Truncated || len(udp) == 500
 		writeJSON(w, http.StatusOK, result)
 		return
 	}
@@ -67,11 +77,12 @@ func (s *Server) handleNetworkIntelligenceHistory(w http.ResponseWriter, r *http
 }
 
 type networkHistoryResponse struct {
-	Storage    string            `json:"storage"`
-	Collection string            `json:"collection"`
-	Available  bool              `json:"available"`
-	Truncated  bool              `json:"truncated"`
-	Points     []json.RawMessage `json:"points"`
+	Storage    string               `json:"storage"`
+	Collection string               `json:"collection"`
+	Available  bool                 `json:"available"`
+	Truncated  bool                 `json:"truncated"`
+	Points     []json.RawMessage    `json:"points"`
+	UDPPoints  []ni.UDPHistoryPoint `json:"udp_points,omitempty"`
 }
 
 // Filtering applies after the node's global response cap. Truncated remains
@@ -79,10 +90,11 @@ type networkHistoryResponse struct {
 func filterNetworkIntelligenceHistory(raw json.RawMessage, nodeID, userID int64) (networkHistoryResponse, error) {
 	var snapshot struct {
 		History *struct {
-			Storage    string            `json:"storage"`
-			Collection string            `json:"collection"`
-			Truncated  bool              `json:"truncated"`
-			Points     []json.RawMessage `json:"points"`
+			Storage    string               `json:"storage"`
+			Collection string               `json:"collection"`
+			Truncated  bool                 `json:"truncated"`
+			Points     []json.RawMessage    `json:"points"`
+			UDPPoints  []ni.UDPHistoryPoint `json:"udp_points"`
 		} `json:"history"`
 	}
 	result := networkHistoryResponse{Points: []json.RawMessage{}}
@@ -96,6 +108,9 @@ func filterNetworkIntelligenceHistory(raw json.RawMessage, nodeID, userID int64)
 	result.Storage = snapshot.History.Storage
 	result.Collection = snapshot.History.Collection
 	result.Truncated = snapshot.History.Truncated
+	if len(snapshot.History.Points)+len(snapshot.History.UDPPoints) > 128 {
+		return result, fmt.Errorf("history response exceeds sample budget")
+	}
 	for _, rawPoint := range snapshot.History.Points {
 		var point struct {
 			NodeID int64 `json:"node_id"`
@@ -106,6 +121,13 @@ func filterNetworkIntelligenceHistory(raw json.RawMessage, nodeID, userID int64)
 		}
 		if point.NodeID == nodeID && point.UserID == userID {
 			result.Points = append(result.Points, rawPoint)
+		}
+	}
+	now := time.Now().UTC()
+	for _, p := range snapshot.History.UDPPoints {
+		point, valid := p.Durable(now)
+		if valid && p.NodeID == nodeID && p.UserID == userID && !p.At.Before(now.Add(-30*time.Minute)) {
+			result.UDPPoints = append(result.UDPPoints, ni.UDPHistorySample(point))
 		}
 	}
 	return result, nil

@@ -56,14 +56,15 @@ type TCPFlowQuality struct {
 }
 
 type LatencyMilliseconds struct {
-	Samples int      `json:"samples"`
-	Min     *float64 `json:"min_ms"`
-	Mean    *float64 `json:"mean_ms"`
-	Max     *float64 `json:"max_ms"`
-	P50     *float64 `json:"p50_ms"`
-	P95     *float64 `json:"p95_ms"`
-	P99     *float64 `json:"p99_ms"`
-	Jitter  *float64 `json:"jitter_ms"`
+	MeasurementAt *time.Time `json:"measurement_at,omitempty"`
+	Samples       int        `json:"samples"`
+	Min           *float64   `json:"min_ms"`
+	Mean          *float64   `json:"mean_ms"`
+	Max           *float64   `json:"max_ms"`
+	P50           *float64   `json:"p50_ms"`
+	P95           *float64   `json:"p95_ms"`
+	P99           *float64   `json:"p99_ms"`
+	Jitter        *float64   `json:"jitter_ms"`
 }
 
 type Flow struct{ Observation }

@@ -73,14 +73,16 @@ func collectNetworkHistory(ctx context.Context, source NetworkHistorySource, rep
 	}
 	var snapshot struct {
 		History struct {
-			Points []NetworkHistoryPoint `json:"points"`
+			Points    []NetworkHistoryPoint `json:"points"`
+			UDPPoints []ni.UDPHistoryPoint  `json:"udp_points"`
 		} `json:"history"`
 	}
-	if json.Unmarshal(raw, &snapshot) != nil || len(snapshot.History.Points) > 128 {
+	if json.Unmarshal(raw, &snapshot) != nil || len(snapshot.History.Points)+len(snapshot.History.UDPPoints) > 128 {
 		return cursor
 	}
 	now := clock().UTC()
 	latest := make(map[int64]NetworkHistoryPoint)
+	udp := make(map[int64]map[string]ni.DurableUDPQualityPoint)
 	for _, p := range snapshot.History.Points {
 		if p.NodeID != nodeID || p.UserID <= 0 || p.At.Before(now.Add(-time.Minute)) || p.At.After(now) {
 			continue
@@ -89,8 +91,31 @@ func collectNetworkHistory(ctx context.Context, source NetworkHistorySource, rep
 			latest[p.UserID] = p
 		}
 	}
-	users := make([]int64, 0, len(latest))
+	if repo.IncludeUDP {
+		for _, p := range snapshot.History.UDPPoints {
+			point, valid := p.Durable(now)
+			// These are buffered historical measurements, not live quality. The
+			// node retains at most thirty minutes across panel polling gaps.
+			if !valid || p.NodeID != nodeID || p.At.Before(now.Add(-30*time.Minute)) {
+				continue
+			}
+			if udp[p.UserID] == nil {
+				udp[p.UserID] = make(map[string]ni.DurableUDPQualityPoint)
+			}
+			if point.ObservedAt.After(udp[p.UserID][p.Leg].ObservedAt) {
+				udp[p.UserID][p.Leg] = point
+			}
+		}
+	}
+	userSet := make(map[int64]bool, len(latest)+len(udp))
 	for id := range latest {
+		userSet[id] = true
+	}
+	for id := range udp {
+		userSet[id] = true
+	}
+	users := make([]int64, 0, len(userSet))
+	for id := range userSet {
 		users = append(users, id)
 	}
 	slices.Sort(users)
@@ -100,13 +125,17 @@ func collectNetworkHistory(ctx context.Context, source NetworkHistorySource, rep
 	}
 	for i := range min(8, len(users)) {
 		id := users[(start+i)%len(users)]
-		p := latest[id]
 		cursor = id
-		if err := repo.Add(ctx, ni.DurableQualityPoint{
-			NodeID: nodeID, UserID: p.UserID, ObservedAt: p.At,
-			ACKRTTMilliseconds: p.RTT, JitterMilliseconds: p.Jitter, RetransmissionDelta: p.Retransmissions,
-		}, now); err != nil {
-			continue
+		if p, exists := latest[id]; exists {
+			_ = repo.Add(ctx, ni.DurableQualityPoint{
+				NodeID: nodeID, UserID: p.UserID, ObservedAt: p.At,
+				ACKRTTMilliseconds: p.RTT, JitterMilliseconds: p.Jitter, RetransmissionDelta: p.Retransmissions,
+			}, now)
+		}
+		for _, leg := range []string{"upload", "download"} {
+			if point, exists := udp[id][leg]; exists {
+				_ = repo.AddUDP(ctx, point, now)
+			}
 		}
 	}
 	return cursor

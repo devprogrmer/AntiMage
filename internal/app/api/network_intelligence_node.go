@@ -79,6 +79,11 @@ func (s *Server) handleNetworkIntelligenceNode(w http.ResponseWriter, r *http.Re
 		writeJSON(w, http.StatusOK, map[string]any{"node_id": id, "observed_at": telemetry.ObservedAt, "results": results})
 		return
 	}
+	snapshot, err = networkSnapshotAlerts(snapshot, id, time.Now().UTC())
+	if err != nil {
+		writeError(w, http.StatusBadGateway, "Invalid network telemetry")
+		return
+	}
 	writeJSON(w, http.StatusOK, snapshot)
 }
 

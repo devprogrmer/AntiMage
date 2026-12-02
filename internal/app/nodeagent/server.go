@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	ni "github.com/antimage/antimage/internal/app/networkintelligence"
@@ -37,6 +38,7 @@ type Server struct {
 	networkIntelligenceDetector       *ni.ApplicationDetector
 	networkIntelligenceInfrastructure networkInfrastructureSampler
 	networkIntelligenceHistory        networkHistorySampler
+	networkHistorySampling            atomic.Bool
 	nodev1.UnimplementedNodeControlServiceServer
 	nodev1.UnimplementedNodeRuntimeServiceServer
 	nodev1.UnimplementedNodeUsageServiceServer
@@ -287,6 +289,8 @@ func (s *Server) Run(ctx context.Context) error {
 		stopAccounting()
 		<-quotaDone
 	}()
+	stopHistorySampling := s.startNetworkHistorySampler(ctx)
+	defer stopHistorySampling()
 
 	errCh := make(chan error, 1)
 	go func() {

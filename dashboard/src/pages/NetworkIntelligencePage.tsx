@@ -23,6 +23,7 @@ import {
 } from "@chakra-ui/react";
 import useGetUser from "hooks/useGetUser";
 import NetworkQualityHistory from "components/NetworkQualityHistory";
+import NetworkEvidenceAlerts from "components/NetworkEvidenceAlerts";
 import NetworkOptimizationPanel from "components/NetworkOptimizationPanel";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -280,8 +281,9 @@ export default function NetworkIntelligencePage() {
 					{label("diagnose", "Run network diagnostics")}
 				</Button>
 			)}
+			<NetworkEvidenceAlerts snapshot={snapshot} nodeID={Number(node)} />
 			{diagnostics && (
-				<Stack spacing={3}>
+				<Stack as="section" aria-label={label("diagnosticResults", "Diagnostic results")} spacing={3}>
 					{diagnostics.flatMap((result) =>
 						result.findings.map((finding, index) => (
 							<Alert

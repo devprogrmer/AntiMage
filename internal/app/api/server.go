@@ -84,6 +84,8 @@ type Server struct {
 	operators            *operatorResolver
 	recentActionsEnabled bool
 	prometheusToken      string
+
+	networkUDPHistoryAvailable bool
 }
 
 func New(cfg Config) (*Server, error) {
@@ -139,6 +141,8 @@ func New(cfg Config) (*Server, error) {
 	}
 	outboundSubs := outboundsubapp.NewService(pool.DB, pool.Dialect)
 	server := &Server{
+		networkUDPHistoryAvailable: true,
+
 		cfg:            cfg,
 		db:             pool.DB,
 		dialect:        pool.Dialect,

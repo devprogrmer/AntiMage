@@ -1,5 +1,47 @@
 # Anti-Mage Network Intelligence
 
+## Current continuation — durable UDP history and alerts, 2026-12-02
+
+This entry supersedes older NEXT_ACTION entries below. User has no real
+game-client staging environment and authorized Merge only if all work is done;
+this is not a waiver of acceptance criteria. PR must remain Draft until verified.
+
+Implemented locally: additive migration 96, separate endpoint-free UDP
+transaction history, independent per-leg measurement timestamps, a both-flags
+gated/joined node background sampler, combined TCP+UDP 100000-row admission and
+seven-day retention, eight-account rotating collector, scoped history API,
+separate UDP chart/table, and bounded automatic evidence alerts on existing
+polling (no extra RPC or external message). No loss/in-game ping is invented.
+
+Verified locally: full networkintelligence, nodecontroller, nodeagent, API and
+backup suites; migration suite after registering version 96 (rerun also covers
+legacy schema-95 without Goose metadata); real sockets→mTLS→API→database→browser
+with persisted UDP and two automatic diagnostic findings; four-process SQLite
+backup/restore/flag rollback; actual current→baseline→current panel binary
+rollback preserves TCP/UDP/accounting; dashboard production build and lint.
+Frontend parallel run timed out in unchanged Router.session test (120/121
+passed); sequential run passed all 121 with the same assertions/default timeout.
+Two existing lint warnings and build CSS/chunk warnings remain.
+
+Sampler microbenchmark on Windows i5-13400F: 8/128/4096 UDP flows measured
+0.421/1.050/3.900 ms per sample, 20032/60165/1336144 B allocated per operation.
+This is not 2-vCPU forwarding/RSS evidence. CI now runs the same benchmark in
+the disposable 2-vCPU/2-GiB guest, along with new node worker/race tests and
+unchanged WireGuard forwarding workload. Linux guest-owner Python test was
+attempted on Windows and failed on unavailable os.killpg; Linux CI is required.
+Native MySQL/MariaDB backup test now seeds and checks UDP rows across success
+and post-SQL file-failure automatic rollback; not yet executed on this new code.
+
+NEXT SESSION CONTINUATION: finish final local review/tests, commit/push this
+batch excluding existing native-session-outbox and ignored artifacts. Inspect
+all new-head CI jobs, especially migration 96 + UDP concurrent capacity on real
+MySQL/MariaDB, native UDP backup recovery, Linux race, recovery browser and
+sampler/forwarding benchmarks. Fix actual failures. Reconcile all Stage 0–15
+acceptance including bounded-history coverage, full staging and final release
+artifacts/runbooks; no real-game-client pass is available. Do not mark any
+unverified gate Complete, make PR Ready, Merge or deploy based on local tests.
+See docs/network-intelligence-udp-history.md for limits and rollback semantics.
+
 ## Native database recovery and history correction — 2026-12-02
 
 Native backup/restore test passed under race detection on both engines in run

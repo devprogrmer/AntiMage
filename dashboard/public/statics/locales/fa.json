@@ -1,5 +1,10 @@
 {
 	"networkIntelligence": {
+		"evidenceAlerts": "هشدارهای شبکهٔ مشاهده‌شده", "evidenceAlertsLimit": "این هشدارها شواهد اندازه‌گیری‌شدهٔ اخیر هستند، نه علت قطعی لگ. با نبود مشاهدهٔ معتبر، هشدار نمایش داده نمی‌شود.", "evidenceAlertsTruncated": "سقف نمایش هشدارها پر شده است؛ جزئیات کاربران را نیز بررسی کنید.", "diagnosticResults": "نتایج عیب‌یابی",
+		"udpHistoryTitle": "تاریخچهٔ زمان تبادل UDP مشاهده‌شده", "udpHistorySamples": "نمونه‌های ثبت‌شدهٔ UDP", "udpHistoryLeg": "جهت درخواست",
+		"udpHistoryUpload": "RTT تبادل UDP سمت مقصد", "udpHistoryDownload": "RTT تبادل UDP سمت کاربر",
+		"udpHistoryUploadVariation": "نوسان RTT تبادل UDP سمت مقصد", "udpHistoryDownloadVariation": "نوسان RTT تبادل UDP سمت کاربر",
+		"udpHistoryLimit": "میانگین وزنی زمان درخواست و پاسخ معتبر است، نه پینگ داخل بازی. تعداد نمونه مربوط به پنجرهٔ اندازه‌گیری است. افت بسته: N/A.",
 		"exchangeDestination": "RTT از نود به مقصد", "exchangeClient": "RTT از نود به کاربر", "exchangeVariation": "نوسان RTT (آپلود / دانلود)",
 		"detectionEvidence": "شواهد تشخیص", "timingSamples": "تعداد نمونه", "samplingLimited": "نمونه‌برداری محدود شده",
 		"udpExchangeOnly": "زمان تبادل UDP؛ پینگ داخل بازی نیست. افت بسته: N/A.",

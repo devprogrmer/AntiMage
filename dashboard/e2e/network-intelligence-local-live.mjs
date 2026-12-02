@@ -26,6 +26,10 @@ try {
 	expect(response.status()).toBe(200);
 	expect(response.headers()["cache-control"]).toContain("no-store");
 	const snapshot = await response.json();
+	expect(snapshot.alerts).toHaveLength(2);
+	expect(snapshot.alerts.every(alert=>alert.node_id===7 && alert.user_id===42 && alert.finding.confidence==="observed")).toBe(true);
+	const automaticAlerts=page.getByRole("region",{name:"Observed network alerts",exact:true});
+	await expect(automaticAlerts.getByRole("alert")).toHaveCount(2);
 	expect(snapshot.flows).toHaveLength(4);
 	const slow = snapshot.flows.find(flow => flow.interface === "lab-session-a");
 	const fast = snapshot.flows.find(flow => flow.interface === "lab-session-b" && flow.protocol === "udp");
@@ -60,6 +64,18 @@ try {
 	await expect(slowRow.getByText("udp-protocols-v1", { exact: true })).toBeVisible();
 	await expect(rows.filter({ hasText: unknown.destination }).filter({ hasText: unknown.interface }).getByText("Unknown", { exact: true })).toBeVisible();
 	await expect(rows.filter({ hasText: tcp.destination }).getByText("TCP ACK", { exact: true })).toBeVisible();
+	const [historyResponse]=await Promise.all([
+		page.waitForResponse(res=>new URL(res.url()).pathname.endsWith("/network-intelligence/history") && new URL(res.url()).searchParams.get("user_id")==="42"),
+		page.getByLabel("History account",{exact:true}).selectOption("42"),
+	]);
+	expect(historyResponse.status()).toBe(200);
+	const history=await historyResponse.json();expect(history.storage).toBe("durable");expect(history.udp_points).toHaveLength(1);
+	const udpPoint=history.udp_points[0];expect(udpPoint.method).toBe("udp_transaction_observation");expect(udpPoint.samples).toBe(4);expect(udpPoint.packet_loss).toBeNull();
+	expect(udpPoint.transaction_rtt_ms).toBeCloseTo((slow.udp_quality.upload_exchange.mean_ms+fast.udp_quality.upload_exchange.mean_ms)/2,4);
+	await expect(page.getByRole("heading",{name:"Observed UDP transaction history",exact:true})).toBeVisible();
+	await page.getByText("UDP observed samples",{exact:true}).click();
+	const udpTable=page.getByRole("table",{name:"UDP observed samples",exact:true});
+	await expect(udpTable.getByRole("cell",{name:udpPoint.transaction_rtt_ms.toFixed(1),exact:true})).toBeVisible();
 	const [diagnosticResponse] = await Promise.all([
 		page.waitForResponse(res => new URL(res.url()).searchParams.get("diagnose") === "true"),
 		page.getByRole("button", { name: "Run network diagnostics" }).click(),
@@ -74,8 +90,9 @@ try {
 	}
 	for (const finding of slowResult.findings) {
 		expect(finding.confidence).toBe("observed");
-		await expect(page.getByText(finding.evidence, { exact: true })).toBeVisible();
-		await expect(page.getByText(finding.recommendation, { exact: true })).toBeVisible();
+		const alert=page.getByRole("region",{name:"Diagnostic results",exact:true}).getByRole("alert").filter({hasText:finding.evidence});
+		await expect(alert.getByText(finding.evidence, { exact: true })).toBeVisible();
+		await expect(alert.getByText(finding.recommendation, { exact: true })).toBeVisible();
 	}
 	await expect(page.getByText(`${slowResult.interface} · ${slowResult.source} · udp`, { exact: true })).toHaveCount(2);
 	expect(JSON.stringify(diagnostics)).not.toMatch(/packet_loss|game_server_instability|mtu_mismatch/);

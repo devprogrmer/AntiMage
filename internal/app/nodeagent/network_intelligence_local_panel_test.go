@@ -19,6 +19,7 @@ import (
 	"github.com/antimage/antimage/internal/app/migrations"
 	ni "github.com/antimage/antimage/internal/app/networkintelligence"
 	nodeapp "github.com/antimage/antimage/internal/app/node"
+	"github.com/antimage/antimage/internal/app/nodecontroller"
 	nodev1 "github.com/antimage/antimage/internal/proto/node/v1"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
@@ -37,7 +38,7 @@ func TestNetworkIntelligenceLocalTrafficToAuthenticatedPanel(t *testing.T) {
 	defer cancel()
 	dir := t.TempDir()
 	path := filepath.Join(dir, "panel.sqlite")
-	agent := New(Config{NetworkIntelligenceEnabled: true, DataDir: filepath.Join(dir, "agent")})
+	agent := New(Config{NetworkIntelligenceEnabled: true, NetworkHistoryPersistence: true, DataDir: filepath.Join(dir, "agent")})
 	defer agent.stopNetworkIntelligence()
 	udpServer, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
 	if err != nil {
@@ -60,6 +61,8 @@ func TestNetworkIntelligenceLocalTrafficToAuthenticatedPanel(t *testing.T) {
 			localPanelTCP(t, capture, addr)
 		}
 	}
+	stopSampling := agent.startNetworkHistorySampler(ctx)
+	defer stopSampling()
 	cert, key, err := nodeapp.GenerateCertificate("127.0.0.1")
 	if err != nil {
 		t.Fatal(err)
@@ -110,6 +113,18 @@ func TestNetworkIntelligenceLocalTrafficToAuthenticatedPanel(t *testing.T) {
 	}
 	restricted, _ := json.Marshal(adminapp.RoleDefaultPermissions(adminapp.RoleSudo))
 	if _, err := db.Exec(`INSERT INTO admins (username,hashed_password,role,permissions,status,subscription_settings,users_usage,lifetime_usage,created_traffic,deleted_users_usage) VALUES ('local-restricted',?,'sudo',?,'active','{}',0,0,0,0)`, hash, string(restricted)); err != nil {
+		t.Fatal(err)
+	}
+	controller := nodecontroller.NewController(nodecontroller.NewRepository(db, "sqlite"))
+	ticks := make(chan time.Time, 1)
+	ticks <- time.Now().UTC()
+	close(ticks)
+	nodecontroller.RunNetworkHistoryCollector(ctx, ticks, controller, &ni.HistoryRepository{DB: db, IncludeUDP: true}, time.Now)
+	var udpRows int
+	if err := db.QueryRow("SELECT COUNT(*) FROM network_udp_quality_history WHERE node_id=7 AND user_id=42").Scan(&udpRows); err != nil || udpRows != 1 {
+		t.Fatalf("actual mTLS UDP persistence rows=%d err=%v", udpRows, err)
+	}
+	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
 	cmd := exec.CommandContext(ctx, "go", "test", "./internal/app/api", "-run", "^TestNetworkLiveBrowserAgainstLocalNode$", "-count=1", "-v")

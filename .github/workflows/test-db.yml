@@ -107,7 +107,7 @@ jobs:
 
       - name: Verify durable history worker and storage under race detection
         if: matrix.db == 'sqlite'
-        run: go test -race ./internal/app/api -run 'TestNetworkHistory' -count=1
+        run: go test -race ./internal/app/api -run 'TestNetworkHistory|TestNetworkEvidenceAlerts' -count=1
 
       - name: Verify durable history repository on migrated database
         run: |

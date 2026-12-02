@@ -19,6 +19,7 @@ import {
 	useColorMode,
 } from "@chakra-ui/react";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import UDPQualityHistory from "components/UDPQualityHistory";
 import { useTranslation } from "react-i18next";
 import {
 	getNetworkHistory,
@@ -208,14 +209,14 @@ export default function NetworkQualityHistory({
 							})}
 						</Alert>
 					)}
-					{!history.available || !points.length ? (
+					{!history.available || (!points.length && !history.udp_points?.length) ? (
 						<Text>
 							{t("networkIntelligence.historyEmpty", {
 								defaultValue:
 									"No quality history is available for this account.",
 							})}
 						</Text>
-					) : (
+					) : points.length ? (
 						<>
 							<Box
 								minH="260px"
@@ -306,7 +307,8 @@ export default function NetworkQualityHistory({
 								)),
 							)}
 						</>
-					)}
+					) : null}
+					{history.available && <UDPQualityHistory points={history.udp_points || []} nodeID={nodeID} userID={selected} />}
 				</>
 			)}
 		</Stack>

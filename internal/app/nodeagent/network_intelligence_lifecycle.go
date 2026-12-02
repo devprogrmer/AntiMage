@@ -121,6 +121,9 @@ func (s *Server) networkIntelligenceSnapshot() string {
 	now := time.Now().UTC()
 	flows := s.networkIntelligenceTracker.Snapshot(now)
 	history := s.networkIntelligenceHistory.Snapshot(flows, s.networkIntelligenceTracker.Epoch(), now)
+	if s.networkHistorySampling.Load() {
+		history.Collection = "background_sampler"
+	}
 	slices.SortFunc(flows, func(a, b ni.Flow) int {
 		if order := b.At.Compare(a.At); order != 0 {
 			return order
