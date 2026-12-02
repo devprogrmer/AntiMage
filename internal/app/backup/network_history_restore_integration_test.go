@@ -134,22 +134,29 @@ func TestNetworkHistoryNativeBackupRestoreExternalDatabase(t *testing.T) {
 	if err := (&ni.HistoryRepository{DB: target}).Add(ctx, ni.DurableQualityPoint{NodeID: 7, UserID: 42, ObservedAt: now, ACKRTTMilliseconds: &changed}, now); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(targetDir, "flags"), []byte("destination-before-failure"), 0600); err != nil {
+	beforeEnv := []byte("SQLALCHEMY_DATABASE_URL=" + targetURL + "\nANTIMAGE_NETWORK_INTELLIGENCE_ENABLED=true\n")
+	if err := os.WriteFile(targetEnv, beforeEnv, 0600); err != nil {
 		t.Fatal(err)
 	}
 	blocker := filepath.Join(t.TempDir(), "blocker")
-	if err := os.WriteFile(blocker, []byte("file"), 0600); err != nil {
+	if err := os.WriteFile(blocker, []byte("destination-before-failure"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	journal := filepath.Join(t.TempDir(), "journal")
-	failed := NewService(target, dialect, targetURL, WithFileRoots([]FileRoot{{ArchiveName: "etc_antimage", Path: targetDir}, {ArchiveName: "antimage_env", Path: filepath.Join(blocker, "panel.env")}}), WithRestoreJournalDir(journal))
+	// The env remains readable for preflight; restoring the directory payload
+	// onto an existing regular file fails only after SQL and the env restore.
+	failed := NewService(target, dialect, targetURL, WithFileRoots([]FileRoot{{ArchiveName: "antimage_env", Path: targetEnv}, {ArchiveName: "etc_antimage", Path: blocker}}), WithRestoreJournalDir(journal))
 	if _, err := failed.Import(ctx, archive.Path); err == nil || !strings.Contains(err.Error(), "rolled back") {
 		t.Fatalf("did not exercise automatic restore rollback: %v", err)
 	}
 	assertState(changed, 2222, 1)
-	content, err := os.ReadFile(filepath.Join(targetDir, "flags"))
+	content, err := os.ReadFile(blocker)
 	if err != nil || string(content) != "destination-before-failure" {
 		t.Fatalf("config not rolled back: %q %v", content, err)
+	}
+	content, err = os.ReadFile(targetEnv)
+	if err != nil || string(content) != string(beforeEnv) {
+		t.Fatalf("environment did not roll back: %v", err)
 	}
 	if _, err := os.Stat(journal); !os.IsNotExist(err) {
 		t.Fatalf("restore journal retained: %v", err)
