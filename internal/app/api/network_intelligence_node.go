@@ -24,9 +24,21 @@ func (s *Server) handleNetworkIntelligenceNode(w http.ResponseWriter, r *http.Re
 		writeError(w, http.StatusBadRequest, "valid node_id required")
 		return
 	}
+	var userID int64
+	if values, supplied := r.URL.Query()["user_id"]; supplied {
+		if len(values) != 1 {
+			writeError(w, http.StatusBadRequest, "valid user_id required")
+			return
+		}
+		userID, err = strconv.ParseInt(values[0], 10, 64)
+		if err != nil || userID <= 0 {
+			writeError(w, http.StatusBadRequest, "valid user_id required")
+			return
+		}
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancel()
-	snapshot, err := s.nodeController.NetworkIntelligence(ctx, id)
+	snapshot, err := s.nodeController.NetworkIntelligenceForUser(ctx, id, userID)
 	if err != nil {
 		writeError(w, http.StatusServiceUnavailable, "Network telemetry unavailable")
 		return

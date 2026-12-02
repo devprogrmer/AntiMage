@@ -137,6 +137,8 @@ message InboundUser {
 message MetricsRequest {
   bool include_runtime = 1;
   bool include_network_intelligence = 2;
+  // Optional account selection before the bounded live-flow publication cap.
+  int64 network_intelligence_user_id = 3;
 }
 
 message MetricsResponse {

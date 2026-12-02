@@ -56,6 +56,9 @@ export default function NetworkIntelligencePage() {
 	const [presence, setPresence] = useState<NetworkPresence[]>([]);
 	const [node, setNode] = useState("");
 	const [search, setSearch] = useState("");
+	const [flowUser, setFlowUser] = useState("");
+	const flowUserID = /^\d+$/.test(flowUser) && Number.isSafeInteger(Number(flowUser)) && Number(flowUser) > 0 ? Number(flowUser) : undefined;
+	const invalidFlowUser = flowUser !== "" && flowUserID === undefined;
 	const [snapshot, setSnapshot] = useState<NetworkSnapshot | null>(null);
 	const rateBaseline = useRef<NetworkSnapshot | null>(null);
 	const [flowRates, setFlowRates] = useState<Map<string, ObservedFlowRate>>(new Map());
@@ -82,12 +85,13 @@ export default function NetworkIntelligencePage() {
 	const [diagnosing, setDiagnosing] = useState(false);
 	const diagnosticRequest = useRef<AbortController>();
 	const diagnose = async () => {
+		if (invalidFlowUser) return;
 		diagnosticRequest.current?.abort();
 		const request = new AbortController();
 		diagnosticRequest.current = request;
 		setDiagnosing(true);
 		try {
-			const result = await getNetworkDiagnostics(Number(node), request.signal);
+			const result = await getNetworkDiagnostics(Number(node), request.signal, flowUserID);
 			if (!request.signal.aborted) setDiagnostics(result.results);
 		} catch {
 			if (!request.signal.aborted)
@@ -102,7 +106,7 @@ export default function NetworkIntelligencePage() {
 		setDiagnostics(null);
 		diagnosticRequest.current?.abort();
 		setDiagnosing(false);
-		if (!allowed) return;
+		if (!allowed || invalidFlowUser) return;
 		let disposed = false;
 		let pending: AbortController | undefined;
 		let timer: ReturnType<typeof setTimeout>;
@@ -118,7 +122,7 @@ export default function NetworkIntelligencePage() {
 				if (disposed || request.signal.aborted) return;
 				setPresence(result.observations);
 				const resultSnapshot = node
-					? await getNetworkSnapshot(Number(node), request.signal)
+					? await getNetworkSnapshot(Number(node), request.signal, flowUserID)
 					: null;
 				if (disposed || request.signal.aborted) return;
 				setSnapshot(resultSnapshot);
@@ -162,7 +166,7 @@ export default function NetworkIntelligencePage() {
 			pending?.abort();
 			document.removeEventListener("visibilitychange", visible);
 		};
-	}, [allowed, node, refresh, label]);
+	}, [allowed, node, flowUserID, invalidFlowUser, refresh, label]);
 	const nodes = useMemo(
 		() =>
 			Array.from(
@@ -174,13 +178,14 @@ export default function NetworkIntelligencePage() {
 	);
 	const users = presence.filter(
 		(item) =>
+			(!flowUserID || item.user_id === flowUserID) &&
 			(!node || String(item.node_id) === node) &&
 			`${item.username} ${item.user_id}`
 				.toLowerCase()
 				.includes(search.toLowerCase()),
 	);
 	const flows = (snapshot?.flows || []).filter(
-		(flow) => !search || users.some((user) => user.user_id === flow.user_id),
+		(flow) => (!flowUserID || flow.user_id === flowUserID) && (!search || users.some((user) => user.user_id === flow.user_id)),
 	);
 	const accountRate = (item: NetworkPresence) => {
 		const value = networkAccountRate(snapshot, flowRates, item.node_id, item.user_id);
@@ -249,6 +254,14 @@ export default function NetworkIntelligencePage() {
 				</FormControl>
 			</Stack>
 			<Box borderWidth="1px" borderRadius="xl" overflow="hidden">
+				<FormControl p={3} isInvalid={invalidFlowUser}>
+					<FormLabel>{label("flowAccount", "Flow account ID (optional)")}</FormLabel>
+					<Input type="number" min="1" step="1" value={flowUser} onChange={(event) => {
+						setFlowUser(event.target.value); setSnapshot(null); setLoading(false);
+					}} />
+					<Text fontSize="xs">{label("flowAccountHelp", "Select an account before the node flow limit. Blank shows the bounded node overview.")}</Text>
+				</FormControl>
+				{snapshot?.flow_filter_applied_before_limit === false && <Alert status="warning"><AlertIcon />{label("legacyFlowScope", "This agent returns a global sample; account coverage may be incomplete. Update the agent for selection before the limit.")}</Alert>}
 				<TableContainer>
 					<Table size="sm" aria-label={label("livePresenceTable", "Live users")}>
 						<Thead>
@@ -265,7 +278,9 @@ export default function NetworkIntelligencePage() {
 								<Tr
 									key={`${item.user_id}-${item.node_id}-${item.vpn_protocol}`}
 								>
-									<Td>{item.username || item.user_id}</Td>
+									<Td><Button variant="link" size="sm" aria-label={`${label("inspectAccount", "Inspect account")} ${item.username || item.user_id}`} onClick={() => {
+										setFlowUser(String(item.user_id)); setSnapshot(null); setLoading(false);
+									}}>{item.username || item.user_id}</Button></Td>
 									<Td>{item.node_name || item.node_id}</Td>
 									<Td>
 										<Badge>{item.vpn_protocol}</Badge>

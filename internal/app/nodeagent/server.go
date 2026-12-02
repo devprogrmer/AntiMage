@@ -426,9 +426,12 @@ func (s *Server) RemoveUser(context.Context, *nodev1.RemoveInboundUserRequest) (
 }
 
 func (s *Server) Metrics(_ context.Context, request *nodev1.MetricsRequest) (*nodev1.MetricsResponse, error) {
+	if request.GetNetworkIntelligenceUserId() < 0 {
+		return nil, status.Error(codes.InvalidArgument, "network intelligence user ID must be nonnegative")
+	}
 	result := s.metrics(true)
 	if request.GetIncludeNetworkIntelligence() {
-		result.NetworkIntelligenceJson = s.networkIntelligenceSnapshot()
+		result.NetworkIntelligenceJson = s.networkIntelligenceSnapshotForUser(request.GetNetworkIntelligenceUserId())
 	}
 	return result, nil
 }

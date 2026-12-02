@@ -115,6 +115,10 @@ func (s *Server) publishNetworkIntelligence(prepared preparedWireGuardRuntime) e
 }
 
 func (s *Server) networkIntelligenceSnapshot() string {
+	return s.networkIntelligenceSnapshotForUser(0)
+}
+
+func (s *Server) networkIntelligenceSnapshotForUser(userID int64) string {
 	if s.networkIntelligenceTracker == nil || s.networkIntelligenceLifecycle == nil || !s.networkIntelligenceLifecycle.Enabled() {
 		return ""
 	}
@@ -124,6 +128,11 @@ func (s *Server) networkIntelligenceSnapshot() string {
 	history := s.networkIntelligenceHistory.Snapshot(flows, s.networkIntelligenceTracker.Epoch(), now)
 	if s.networkHistorySampling.Load() {
 		history.Collection = "background_sampler"
+	}
+	// Sampling above retains its node-wide contract. Filter only the copied
+	// publication, before sorting/capping; attribution and counters stay intact.
+	if userID > 0 {
+		flows = slices.DeleteFunc(flows, func(flow ni.Flow) bool { return flow.Binding.UserID != userID })
 	}
 	slices.SortFunc(flows, func(a, b ni.Flow) int {
 		if order := b.At.Compare(a.At); order != 0 {
@@ -155,6 +164,9 @@ func (s *Server) networkIntelligenceSnapshot() string {
 		rows = append(rows, map[string]any{"flow_id": networkIntelligenceFlowID(epoch, flow), "user_id": flow.Binding.UserID, "node_id": flow.Binding.NodeID, "interface": flow.Binding.Interface, "source": flow.Tuple.Source.String(), "destination": flow.Tuple.Destination.String(), "protocol": flow.Tuple.Protocol, "upload_packets": flow.UploadPackets, "download_packets": flow.DownloadPackets, "upload_bytes": flow.UploadBytes, "download_bytes": flow.DownloadBytes, "observed_at": flow.At, "tcp_quality": flow.TCPQuality, "udp_quality": udp, "protocol_detection": ni.UDPApplicationDetection(udp, now), "application": s.networkIntelligenceDetector.DetectObserved(flow.Tuple, udp, now)})
 	}
 	snapshot := map[string]any{"version": 1, "observed_at": now, "truncated": truncated, "flows": rows}
+	if userID > 0 {
+		snapshot["flow_user_id_filter"] = userID
+	}
 	if !s.startedAt.IsZero() {
 		snapshot["sample_uptime_ms"] = uptime
 	}

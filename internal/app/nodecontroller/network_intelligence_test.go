@@ -72,6 +72,16 @@ func TestNetworkIntelligenceReadsRealNodeMetricsOverMTLS(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		if enabled {
+			scoped, err := c.NetworkIntelligenceForUser(ctx, id, 42)
+			var scope struct {
+				User      int64 `json:"flow_user_id_filter"`
+				Supported bool  `json:"flow_filter_applied_before_limit"`
+			}
+			if err != nil || json.Unmarshal(scoped, &scope) != nil || scope.User != 42 || !scope.Supported {
+				t.Fatalf("actual mTLS account selection failed: %s %v", scoped, err)
+			}
+		}
 		var snapshot struct {
 			Version   int
 			Available *bool

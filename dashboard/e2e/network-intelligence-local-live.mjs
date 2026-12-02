@@ -129,10 +129,30 @@ try {
 	const accountCell=page.getByRole("table",{name:"Live users",exact:true}).getByRole("row").filter({hasText:"local-multi-session"}).getByLabel("Observed account rate on node",{exact:true});
 	await expect(accountCell).not.toContainText("N/A");
 	expect(Number.parseFloat(await accountCell.innerText())).toBeGreaterThan(0);
+	const accountSelection=page.getByLabel("Flow account ID (optional)",{exact:true});
+	for (const user of [42,43,99]) {
+		const [selectedResponse]=await Promise.all([
+			page.waitForResponse(res=>new URL(res.url()).pathname.endsWith("/network-intelligence/node") && new URL(res.url()).searchParams.get("user_id")===String(user) && !new URL(res.url()).searchParams.has("diagnose")),
+			user===42 ? page.getByRole("button",{name:"Inspect account local-multi-session",exact:true}).click() : accountSelection.fill(String(user)),
+		]);
+		expect(selectedResponse.status()).toBe(200);
+		const selected=await selectedResponse.json();
+		expect(selected.flow_user_id_filter).toBe(user);
+		expect(selected.flow_filter_applied_before_limit).toBe(true);
+		expect(selected.flows.every(flow=>flow.user_id===user)).toBe(true);
+		if(user===42) {
+			expect(selected.flows.length).toBeGreaterThanOrEqual(3);
+			await expect(page.getByRole("cell",{name:unknown.source,exact:true})).toHaveCount(0);
+		} else if(user===43) {
+			expect(selected.flows).toHaveLength(1);
+			await expect(page.getByRole("cell",{name:unknown.source,exact:true})).toBeVisible();
+		} else expect(selected.flows).toHaveLength(0);
+	}
+	await accountSelection.fill("");
 	expect(errors).toEqual([]);
 	const restrictedLogin=await page.request.post(`${origin}/api/auth/login`,{headers:{Origin:origin},data:{username:"local-restricted",password:"local-fixture-password"}});
 	expect(restrictedLogin.status()).toBe(200);
-	for (const suffix of ["node?node_id=7", "node?node_id=7&diagnose=true", "presence"]) {
+	for (const suffix of ["node?node_id=7", "node?node_id=7&user_id=42", "node?node_id=7&diagnose=true", "presence"]) {
 		const denied=await page.request.get(`${origin}/api/network-intelligence/${suffix}`);
 		expect(denied.status()).toBe(403);
 		expect(await denied.text()).not.toContain(slow.destination);

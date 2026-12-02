@@ -32,6 +32,10 @@ describe("network telemetry requests", () => {
 			signal: controller.signal,
 			retry: 0,
 		});
+		await getNetworkSnapshot(7, controller.signal, 42);
+		expect(fetch).toHaveBeenLastCalledWith("/network-intelligence/node", {query:{node_id:7,user_id:42},signal:controller.signal,retry:0});
+		await getNetworkDiagnostics(7, controller.signal, 42);
+		expect(fetch).toHaveBeenLastCalledWith("/network-intelligence/node", {query:{node_id:7,user_id:42,diagnose:true},signal:controller.signal,retry:0});
 		await getNetworkHistory(7, 42, controller.signal);
 		expect(fetch).toHaveBeenLastCalledWith("/network-intelligence/history", {
 			query: { node_id: 7, user_id: 42 },

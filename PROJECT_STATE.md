@@ -1,5 +1,28 @@
 # Anti-Mage Network Intelligence project state
 
+28206142 five explicit workflows pass; additional automatic PR Build46948681043
+is still running, so the complete check rollup is not declared green. Panel artifact download
+timed out (build hash only); node artifact download/hash verified. No Merge or
+Production operations. New local account-flow selection fixes the global250-row
+cap hiding another account: additive field3, mTLS/API/UI, legacy post-filter and
+partial-coverage warning.302-flow test, real mTLS, full Go node/controller/API,
+127 frontend tests/TypeScript/lint/build and Linux cross-build pass. Final
+socket→agent→mTLS→API→browser account-button42/43/99 selection passes18.53s.
+Buf breaking passes. NEXT_ACTION after this batch is committed/pushed: inspect
+actual PR head/all CI, verify baseline-node field3/race/WireGuard/browser;
+continue remaining acceptance and keep Draft. Latest roadmap entry authoritative.
+
+Exact pushed candidate2820614242eb56402387995ef64f54ea13537349. Installer job
+46946877148 passes; main race still running. All three DB engines46947124472,
+actual WG/systemd/browser isolation46947115761 and Binary Build46947132524 pass.
+Native46947106342 only combined lifecycle still pending; native-race passed.
+Node artifact downloaded and SHA verified35ecef8b1a0336341c8a193408816eece764ab71b9add62669868e1f9368228f.
+Panel artifact local hash verification pending; expected hash in MASTER_ROADMAP.
+Latest continuation notes are local pending actual CI outcomes; no candidate
+source change just to log progress. NEXT_ACTION: finish those two workflows,
+panel download/hash, then remaining full load/staging/application/infrastructure/
+release acceptance. Keep PR Draft/no Merge/no Production; preserve outbox files.
+
 Verified03575862: actual systemd on/off/on recovery4.47s and full isolation
 46944684301 success; all DB engines46944993608 success; full local cmd/internal
 Regression passes. PR Build46944973890/Native46944985815/Binary46945000755 pending.

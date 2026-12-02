@@ -50,6 +50,8 @@ export type NetworkFlow = {
 	} | null;
 };
 export type NetworkSnapshot = {
+	flow_user_id_filter?: number;
+	flow_filter_applied_before_limit?: boolean;
 	sample_uptime_ms?: number;
 	alerts?: { node_id: number; user_id?: number; observed_at: string; finding: DiagnosticFinding }[];
 	alerts_truncated?: boolean;
@@ -77,9 +79,9 @@ export const getNetworkPresence = (signal: AbortSignal) =>
 		"/network-intelligence/presence",
 		{ signal, retry: 0 },
 	);
-export const getNetworkSnapshot = (nodeID: number, signal: AbortSignal) =>
+export const getNetworkSnapshot = (nodeID: number, signal: AbortSignal, userID?: number) =>
 	fetch<NetworkSnapshot>("/network-intelligence/node", {
-		query: { node_id: nodeID },
+		query: { node_id: nodeID, ...(userID ? { user_id: userID } : {}) },
 		signal,
 		retry: 0,
 	});
@@ -132,7 +134,7 @@ export const getNetworkHistory = (
 		signal,
 		retry: 0,
 	});
-export const getNetworkDiagnostics = (nodeID: number, signal: AbortSignal) =>
+export const getNetworkDiagnostics = (nodeID: number, signal: AbortSignal, userID?: number) =>
 	fetch<{
 		results: {
 			scope?: "node";
@@ -144,7 +146,7 @@ export const getNetworkDiagnostics = (nodeID: number, signal: AbortSignal) =>
 			findings: DiagnosticFinding[];
 		}[];
 	}>("/network-intelligence/node", {
-		query: { node_id: nodeID, diagnose: true },
+		query: { node_id: nodeID, diagnose: true, ...(userID ? { user_id: userID } : {}) },
 		signal,
 		retry: 0,
 	});

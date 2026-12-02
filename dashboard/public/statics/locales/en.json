@@ -1,6 +1,10 @@
 {
 	"networkIntelligence": {
 		"accountRate": "Observed account rate on node", "partialRate": "Partial sample", "livePresenceTable": "Live users",
+		"flowAccount": "Flow account ID (optional)",
+		"inspectAccount": "Inspect account",
+		"flowAccountHelp": "Select an account before the node flow limit. Blank shows the bounded node overview.",
+		"legacyFlowScope": "This agent returns a global sample; account coverage may be incomplete. Update the agent for selection before the limit.",
 		"observedRate": "Observed upload / download rate", "rateLimit": "Rates use observed bytes between recent snapshots; unavailable until two same-session observations. These are not billed VPN usage.",
 		"nodeCPU": "Node CPU (reported)", "nodeCores": "vCPU",
 		"evidenceAlerts": "Observed network alerts", "evidenceAlertsLimit": "Recent measured evidence, not a confirmed cause of lag. Alerts clear when observations are no longer available.", "evidenceAlertsTruncated": "Alert display limit reached; inspect individual users for more evidence.", "diagnosticResults": "Diagnostic results",

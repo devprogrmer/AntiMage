@@ -1,5 +1,101 @@
 # Anti-Mage Network Intelligence
 
+## NEXT SESSION CONTINUATION — account flow selection, 2026-12-02
+
+All five explicit workflows on pushed28206142 are now successful: PR Build46946877148,
+Native46947106342, Database46947124472, Isolation46947115761,
+Binary46947132524. This is verified previous-head evidence, not proof that all
+Stage0–15 acceptance is complete. Node artifact hash verified; panel artifact
+download ended in Windows TCP timeout, so only its build-log hash is known.
+An additional automatic pull_request PR Build46948681043 is still running;
+its pending status prevents claiming the complete PR check rollup is green.
+No Production operation or merge performed.
+
+Independent Stage2/8 gap fixed locally: select an account before the250-flow
+publication cap. Additive protobuf MetricsRequest field3, same mTLS Metrics RPC,
+full-access API optional user_id, backend filtering even for old agents and
+explicit partial-coverage warning when an old node cannot filter before its
+global cap. Node-wide history/resource contracts and sampling remain intact.
+Panel input/account buttons cancel prior polling/diagnostics and clear rate baselines. No
+packet-path, accounting, TC, configuration or worker change. See
+docs/network-intelligence-user-scope.md.
+
+Tests: cap fixture red→green (302 flows), real mTLS selection, invalid API query,
+legacy response filtering/coverage and full node/controller/API regressions
+pass. All127 frontend tests, TypeScript, lint, production build and Linux amd64
+cross-build pass. Final account-button build and actual local full-stack browser
+scope42/43/99 pass18.53s (earlier input-only validation34.30s),
+retaining rate/history/UDP/diagnostic/permission assertions. Buf breaking versus
+1c1dd80f passes. Initial root Buf command scanned ignored old fixture schemas
+and correctly failed duplicate declarations; scoped generation from
+internal/proto/schema succeeds without deleting/moving any old artifacts.
+Pinned baseline process recovery now explicitly sends the additive field3;
+its actual Linux binary execution must be verified in CI, not inferred.
+All9 existing Network Intelligence Playwright regressions pass35.1s. Independent
+read-only source review found no actionable issue (snapshot copy ownership,
+history isolation, cancellation, legacy coverage and additive protocol field).
+Review is not a substitute for the pending actual final-head Linux tests.
+
+NEXT_ACTION after committing/pushing this validated account-scope batch: read
+the actual PR head/statusCheckRollup and inspect all new-head workflows.
+Updated service request test and final build/browser checks already pass;
+do not repeat completed local work or re-commit an already clean branch.
+PR workflows can appear late; prefer their actual automatic runs to duplicate
+manual dispatches. Dispatch only a genuinely missing workflow after checking.
+Especially verify actual old-node field3 compatibility and browser account
+selection under Linux race/real WireGuard. Continue all remaining acceptance
+gates (combined multi-user SQL/TCP forwarding load, representative full tunnel/
+system recovery, application/infrastructure and release/runbooks). Keep Draft;
+no Ready/Merge until actual criteria pass and no Production operations. Preserve
+unrelated untracked native-session-outbox and ignored fixture artifacts.
+
+## NEXT SESSION CONTINUATION — release candidate28206142, 2026-12-02
+
+Latest pushed code is2820614242eb56402387995ef64f54ea13537349 (recovery-copy
+protection and early installer checks). This continuation note is intentionally
+local until the outstanding CI results are known, avoiding a docs-only change
+invalidating the source identity of the candidate currently being verified.
+
+Verified on that exact head:
+- PR Build46946877148 installer-contracts succeeds (existing installer suite,
+  panel CLI dispatch and all12 rollback file scenarios). Main Go race remains
+  in progress at last inspection, started19:09:50UTC; not a pass/failure claim.
+- Database46947124472 succeeds on SQLite/MySQL/MariaDB, including100000-row
+  concurrent reads and native backup/restore/failed-restore rollback.
+- Isolation46947115761 succeeds on both actual WireGuard and browser jobs.
+  Actual systemd flag recovery4.12s, overlapping-node WireGuard0.90s,
+  actual WireGuard publication11.45s, panel binary rollback5.98s.100000-row
+  guest read scenario has32 reads1.378s under race in2-vCPU/2-GiB VM.
+- Binary Build46947132524 succeeds. Downloaded Linux amd64 node SHA256 matches
+  build log:35ecef8b1a0336341c8a193408816eece764ab71b9add62669868e1f9368228f.
+  Panel tar expected hash from build log only:
+  15b2f8eb05ad8fddbe10bd13d651534230a84f4042dfaac328beb7df29867337.
+  Its33MB artifact download is still pending, not locally hash-verified.
+- Native46947106342 has passed native-race and all individual protocols;
+  combined protocol-lifecycle-exact-once is still running at last inspection.
+- Full local cmd/internal Go Regression passed (Linux race/CGO remain distinct).
+
+Latest actual unpaced OFF/ON865.472/868.005Mbps (+0.293%, not a proven improvement;
+prior runs varied), ON CPU5.125ms/trial, RSS21.86–22.32MB. Sustained paced
+OFF/ON13.6742/13.6743Mbps, ON CPU63.365ms/~6s, RSS21.75–23.20MB. Zero echo,
+capture and NIC drops in the fixtures. This does not measure integrated
+multi-user SQL/TCP forwarding load or production capacity.
+Evidence: artifacts/ni-release-28206142-linux.log,
+artifacts/ni-release-28206142-build.log,
+artifacts/ni-release-28206142/verification.json (explicit candidate status).
+
+EXACT NEXT_ACTION: inspect PR Build46946877148 and Native46947106342 to actual
+completion. Fix any genuine failing test without weakening assertions. Verify
+the pending panel artifact against the expected SHA (exec session9936, if still
+alive, or retry a bounded download to a new ignored artifact directory). Keep
+the same candidate code until these results are known. Then complete remaining
+combined multi-user SQL/TCP load, representative full live-tunnel/system recovery,
+application/infrastructure acceptance and verified release/update/rollback
+runbooks. Actual game-client staging is unavailable; query protocol signatures
+do not establish a running game. Do not mark all16 stages Complete or merge
+based only on these passing isolated fixtures. Keep PR147 Draft/no Production.
+Preserve unrelated untracked internal/app/nodeagent/native-session-outbox/.
+
 ## NEXT SESSION CONTINUATION — verified service recovery, 2026-12-02
 
 Pushed035758625522f5a7b7a863446cb69c81f137e01c has successful Isolation

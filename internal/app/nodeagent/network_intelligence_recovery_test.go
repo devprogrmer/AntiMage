@@ -269,6 +269,12 @@ func TestNetworkIntelligenceProcessRecoveryAndVersionRollback(t *testing.T) {
 	if raw := read(); raw != "" {
 		t.Fatal("baseline rollback with flags off exposed telemetry")
 	}
+	legacyCtx, legacyCancel := context.WithTimeout(context.Background(), 2*time.Second)
+	legacyResponse, legacyErr := runtime.Metrics(legacyCtx, &nodev1.MetricsRequest{IncludeNetworkIntelligence: true, NetworkIntelligenceUserId: 42})
+	legacyCancel()
+	if legacyErr != nil || legacyResponse.GetNetworkIntelligenceJson() != "" {
+		t.Fatal("baseline rejected additive account field or exposed disabled telemetry", legacyErr)
+	}
 	start("current-reupgrade", current, true)
 	if raw := read(); raw == "" {
 		t.Fatal("re-upgrade failed")

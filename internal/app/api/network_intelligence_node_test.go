@@ -17,6 +17,11 @@ func TestNetworkIntelligenceNodeRejectsUnauthorizedAndInvalidNode(t *testing.T) 
 		{"sudo", "1", http.StatusForbidden},
 		{"full_access", "-1", http.StatusBadRequest},
 		{"full_access", "invalid", http.StatusBadRequest},
+		{"full_access", "1&user_id=-1", http.StatusBadRequest},
+		{"full_access", "1&user_id=0", http.StatusBadRequest},
+		{"full_access", "1&user_id=", http.StatusBadRequest},
+		{"full_access", "1&user_id=invalid", http.StatusBadRequest},
+		{"full_access", "1&user_id=42&user_id=43", http.StatusBadRequest},
 	} {
 		r := httptest.NewRequest(http.MethodGet, "/api/network-intelligence/node?node_id="+tc.query, nil)
 		r = r.WithContext(context.WithValue(r.Context(), adminContextKey, adminPrincipal{Role: tc.role}))
