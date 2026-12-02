@@ -64,6 +64,11 @@ func (s *networkHistorySampler) Snapshot(flows []ni.Flow, epoch string, now time
 	}
 	aggregates := make(map[networkHistoryScope]*networkHistoryAggregate)
 	for _, flow := range flows {
+		// UDP observations cannot advance a TCP-only series' sample time or
+		// membership baseline. UDP transaction history requires its own method.
+		if flow.Tuple.Protocol != "tcp" {
+			continue
+		}
 		if flow.Binding.NodeID <= 0 || flow.Binding.UserID <= 0 || flow.At.After(now) || !flow.At.After(now.Add(-time.Minute)) {
 			continue
 		}

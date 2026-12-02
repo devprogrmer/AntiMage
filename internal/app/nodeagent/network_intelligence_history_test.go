@@ -88,3 +88,24 @@ func TestNetworkHistoryUnavailableExpiryAndResponseBounds(t *testing.T) {
 		t.Fatalf("bounded=%d truncated=%t", len(got.Points), got.Truncated)
 	}
 }
+
+func TestNetworkHistoryUDPCannotRefreshTCPMeasurementTime(t *testing.T) {
+	now := time.Now().UTC()
+	tcp := historyTestFlow(now, "192.0.2.1:443", 1, 40, 0)
+	udp := historyTestFlow(now.Add(6*time.Second), "192.0.2.2:27051", 1, 999, 0)
+	udp.Tuple.Protocol = "udp"
+	udp.TCPQuality = nil
+	var sampler networkHistorySampler
+	initial := sampler.Snapshot([]ni.Flow{tcp}, "epoch", now)
+	if len(initial.Points) != 1 {
+		t.Fatal(initial)
+	}
+	result := sampler.Snapshot([]ni.Flow{tcp, udp}, "epoch", udp.At)
+	if len(result.Points) != 1 || !result.Points[0].At.Equal(now) || result.Points[0].ACKRTT == nil || *result.Points[0].ACKRTT != 40 {
+		t.Fatalf("UDP activity refreshed old TCP measurement: %+v", result)
+	}
+	var onlyUDP networkHistorySampler
+	if result := onlyUDP.Snapshot([]ni.Flow{udp}, "epoch", udp.At); len(result.Points) != 0 {
+		t.Fatalf("UDP-only account acquired TCP history: %+v", result)
+	}
+}

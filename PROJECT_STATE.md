@@ -1,5 +1,14 @@
 # Anti-Mage Network Intelligence project state
 
+2026-12-02 update: actual native history backup/restore and failed-file automatic
+rollback passed on MySQL and MariaDB (run 46866283251); SQLite matrix passed too.
+Found/fixed a separate history bug with a red→green regression: UDP could advance
+the TCP-only aggregate timestamp and refresh old RTT. Non-TCP flows now cannot
+advance TCP history membership/time; UDP-only users create no TCP-labelled rows.
+Targeted Node History/UDP tests pass. No schema/accounting/default flag changes.
+NEXT_ACTION: verify final-head CI, then remaining product/release gates. No
+Merge or Production action; actual UDP transaction history remains a gap.
+
 2026-12-02: confirmed every workflow green on dc0a15e0, including actual Linux
 process, binary, backup and browser recovery in run 46167232041. PR still Draft
 and no Merge/Production operation. Added the next release-validation gate:

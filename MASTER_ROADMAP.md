@@ -1,5 +1,24 @@
 # Anti-Mage Network Intelligence
 
+## Native database recovery and history correction — 2026-12-02
+
+Native backup/restore test passed under race detection on both engines in run
+46866283251: MariaDB 7.98s, MySQL 18.24s. The deliberate file-type mismatch
+occurs after SQL import and env restoration; the test requires the automatic
+rollback result and verifies exact prior scoped history, accounting, file/env
+contents and removal of the restore journal. SQLite matrix also passed. This
+supersedes the previous pending-native-backup note.
+
+Review then reproduced a real timestamp defect: UDP activity for an account
+advanced the TCP-only history aggregate time and emitted an old TCP RTT as a
+fresh sample. A failing regression demonstrated two samples after TCP was idle.
+The sampler now excludes non-TCP flows from TCP-series time/membership; the
+regression passes and also verifies a UDP-only account creates no TCP history.
+Unavailable TCP observations remain supported. No schema or accounting change.
+NEXT_ACTION: validate this correction on the final CI head and reconcile the
+remaining functional/release acceptance before Ready/Merge. UDP transaction
+history is still separate/unimplemented; never label it as TCP ACK history.
+
 ## Continuation — 2026-12-02
 
 Verified dc0a15e0: all five PR workflows passed. Network Intelligence run
