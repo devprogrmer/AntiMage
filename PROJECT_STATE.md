@@ -1,5 +1,13 @@
 # Anti-Mage Network Intelligence project state
 
+2026-12-02: confirmed every workflow green on dc0a15e0, including actual Linux
+process, binary, backup and browser recovery in run 46167232041. PR still Draft
+and no Merge/Production operation. Added the next release-validation gate:
+native quality-history full backup/restore and failed-file automatic rollback
+on both disposable MySQL/MariaDB services, with scope/accounting/config checks.
+Await real database execution; do not call compile/skip a successful SQL test.
+NEXT_ACTION: inspect those jobs and complete remaining acceptance gaps.
+
 Latest delivery authorization (2026-11-28): user requested all accumulated local
 Network Intelligence changes be committed/pushed to the existing feature branch
 and PR 147. Earlier local-only holds below are historical. New-head CI and the

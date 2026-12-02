@@ -1,5 +1,24 @@
 # Anti-Mage Network Intelligence
 
+## Continuation — 2026-12-02
+
+Verified dc0a15e0: all five PR workflows passed. Network Intelligence run
+46167232041 passed both isolated-wireguard and dashboard-browser. The latter
+actually ran the new race-enabled Linux process/binary/browser recovery tests:
+local traffic 9.40s, node process/version rollback 8.78s, panel binary rollback
+6.40s, real browser recovery 20.53s and four-process panel backup/restore 8.29s.
+No step was merely inferred from green color; logs were read. PR remained Draft,
+OPEN/CLEAN, targeting dev. No Merge or Production action was performed.
+
+Next independent release gate: native dump/restore of migrated quality history
+on both real MySQL and MariaDB. Added an opt-in disposable-loopback test that
+owns two generated schemas, verifies successful full restore and deliberately
+fails file restoration after SQL import to verify automatic rollback of scoped
+history, accounting and owned config. The database matrix now runs it under
+race detection on both engines. Compile/skip is not a native database pass.
+NEXT_ACTION: inspect the new database jobs, fix real failures, then reconcile
+the remaining product/release acceptance criteria before any Ready/Merge claim.
+
 ## Merge-gate verification in progress — 2026-11-28
 
 Inspected PR head 12ec9ea1 and its actual Linux logs, not just check colors:

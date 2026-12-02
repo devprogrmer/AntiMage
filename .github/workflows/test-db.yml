@@ -119,6 +119,23 @@ jobs:
         run: |
           go test ./internal/app/nodecontroller -run TestRepositoryTouchesOnlineUsersExternalMySQL
 
+      - name: Verify native history backup restore and rollback
+        if: matrix.db != 'sqlite'
+        timeout-minutes: 8
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v mysql >/dev/null || ! command -v mysqldump >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends mysql-client
+          fi
+          port=3306
+          if [ "${{ matrix.db }}" = mariadb ]; then port=3307; fi
+          ANTIMAGE_TEST_NETWORK_HISTORY_BACKUP="mysql://root:root@127.0.0.1:$port/" \
+          ANTIMAGE_NI_BACKUP_DIALECT="${{ matrix.db }}" \
+            go test -race ./internal/app/backup \
+              -run '^TestNetworkHistoryNativeBackupRestoreExternalDatabase$' -count=1 -v
+
       - name: Verify portable restore and failed file restore rollback
         if: matrix.db == 'mysql'
         env:
