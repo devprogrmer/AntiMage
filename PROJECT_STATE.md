@@ -1,5 +1,14 @@
 # Anti-Mage Network Intelligence project state
 
+Most recent: fair publication pushed as 63749c55; its CI is pending inspection.
+Local red→green TCP regression additionally proves that packet activity alone
+must not refresh an old ACK RTT/jitter. Correction preserves counter-only
+retransmission deltas while returning unavailable timing without a fresh ACK
+measurement newer than the previous account sample. Full Node Agent suite
+passes. NEXT_ACTION: review/push that correction, inspect final CI, then sustained
+combined history/forwarding load, representative Linux service/tunnel recovery
+and outstanding Stage 0–15 release gates. No Ready/Merge/Production operations.
+
 Latest delivery/evidence: pushed 41adf2e6; SQLite/MySQL/MariaDB matrix
 46894705629 and Binary Build passed. Native database log review confirms UDP
 history survived real full restore and post-SQL failure automatic rollback.

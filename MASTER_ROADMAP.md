@@ -2,6 +2,21 @@
 
 ## Current continuation — durable UDP history and alerts, 2026-12-02
 
+Latest follow-up: publication rotation was pushed as 63749c55. Another
+red→green regression found that new TCP activity/retransmissions could also
+re-publish an already observed ACK timing window. Local correction now requires
+a fresh per-leg measurement timestamp newer than the previous account sample
+before including RTT/jitter; counter-only observations retain their true
+retransmission delta with unavailable timing. Full Node Agent tests pass.
+NEXT_ACTION (most recent): review/push this TCP-timing correction; inspect
+63749c55 and final-head CI, especially real WireGuard/browser history and the
+unchanged forwarding benchmark. Then add/validate a sustained combined
+history-worker + encrypted forwarding load fixture (existing short OFF/ON
+capture benchmark does not include that worker), reconcile full Linux
+service/tunnel recovery, remaining infrastructure/app criteria and release
+runbook/artifacts. Real game-client field validation remains unavailable.
+Do not Merge or mark Ready; no Production operations.
+
 Delivery/evidence update: batch committed/pushed as 41adf2e6. Database matrix
 46894705629 passed all three engines; inspected actual MySQL/MariaDB native
 backup logs confirming post-SQL restore failure rollback with seeded UDP rows.

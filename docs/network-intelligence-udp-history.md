@@ -10,6 +10,11 @@ counts overlap across history windows and must not be added as packet totals.
 Packet loss remains unavailable. These are transaction observations, not
 in-game ping or proof that a game executable is running.
 
+TCP history also requires a fresh per-leg ACK measurement newer than the last
+account sample before including RTT/variation. New packet activity or a real
+retransmission alone may create counter evidence, but timing stays unavailable
+in that row. This avoids presenting an old timing window as a new measurement.
+
 Both `ANTIMAGE_NETWORK_INTELLIGENCE_ENABLED=true` and
 `ANTIMAGE_NETWORK_HISTORY_PERSISTENCE=true` are required on the panel for
 collection and retention workers and on the node for its background sampler.

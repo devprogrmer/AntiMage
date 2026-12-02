@@ -114,6 +114,12 @@ func (s *networkHistorySampler) snapshot(flows []ni.Flow, epoch string, now time
 			a.retransmissions += q.Retransmissions
 		}
 		leg := q.UploadACK
+		// TCP activity/retransmissions may advance counter observations without
+		// a new ACK timing sample. Preserve those deltas, but leave RTT/variation
+		// unavailable instead of refreshing an already published timing window.
+		if leg.MeasurementAt == nil || leg.MeasurementAt.IsZero() || leg.MeasurementAt.After(flow.At) || leg.MeasurementAt.After(now) || !leg.MeasurementAt.After(now.Add(-time.Minute)) || !leg.MeasurementAt.After(s.last[key]) {
+			continue
+		}
 		if leg.Samples > 0 && validNetworkHistoryMilliseconds(leg.Mean) && *leg.Mean > 0 {
 			a.rttTotal += *leg.Mean * float64(leg.Samples)
 			a.rttWeight += float64(leg.Samples)

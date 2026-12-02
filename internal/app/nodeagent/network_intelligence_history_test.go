@@ -15,7 +15,7 @@ func historyTestFlow(now time.Time, destination string, samples int, mean float6
 		Binding:    ni.Binding{NodeID: 7, UserID: 42, Interface: "wg-test", Session: "private-session", Generation: 1},
 		Tuple:      ni.Tuple{Source: netip.MustParseAddrPort("10.0.0.2:1234"), Destination: netip.MustParseAddrPort(destination), Protocol: "tcp"},
 		At:         now,
-		TCPQuality: &ni.TCPFlowQuality{UploadACK: ni.LatencyMilliseconds{Samples: samples, Mean: &mean}, Retransmissions: retransmissions},
+		TCPQuality: &ni.TCPFlowQuality{UploadACK: ni.LatencyMilliseconds{Samples: samples, Mean: &mean, MeasurementAt: &now}, Retransmissions: retransmissions},
 	}}
 }
 
@@ -107,5 +107,29 @@ func TestNetworkHistoryUDPCannotRefreshTCPMeasurementTime(t *testing.T) {
 	var onlyUDP networkHistorySampler
 	if result := onlyUDP.Snapshot([]ni.Flow{udp}, "epoch", udp.At); len(result.Points) != 0 {
 		t.Fatalf("UDP-only account acquired TCP history: %+v", result)
+	}
+}
+
+func TestNetworkHistoryTCPActivityCannotRefreshOldACKTiming(t *testing.T) {
+	now := time.Now().UTC()
+	flow := historyTestFlow(now, "192.0.2.1:443", 2, 40, 0)
+	flow.TCPQuality.UploadACK.MeasurementAt = &now
+	var sampler networkHistorySampler
+	if got := sampler.Snapshot([]ni.Flow{flow}, "epoch", now); len(got.Points) != 1 || got.Points[0].ACKRTT == nil {
+		t.Fatal(got)
+	}
+	// More TCP activity and a retransmission are real counter evidence, but
+	// neither creates another ACK timing measurement.
+	flow.At = now.Add(6 * time.Second)
+	flow.TCPQuality.Retransmissions++
+	got := sampler.Snapshot([]ni.Flow{flow}, "epoch", flow.At)
+	if len(got.Points) != 2 || got.Points[0].ACKRTT != nil || got.Points[0].Jitter != nil || got.Points[0].RetransmissionDelta == nil || *got.Points[0].RetransmissionDelta != 1 {
+		t.Fatalf("TCP activity refreshed old timing or lost counter evidence: %+v", got)
+	}
+	fresh := now.Add(12 * time.Second)
+	flow.At = fresh
+	flow.TCPQuality.UploadACK.MeasurementAt = &fresh
+	if got := sampler.Snapshot([]ni.Flow{flow}, "epoch", fresh); len(got.Points) != 3 || got.Points[0].ACKRTT == nil || *got.Points[0].ACKRTT != 40 {
+		t.Fatalf("new ACK timing not retained: %+v", got)
 	}
 }
