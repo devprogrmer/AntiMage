@@ -1,5 +1,7 @@
 {
 	"networkIntelligence": {
+		"accountRate": "Observed account rate on node", "partialRate": "Partial sample", "livePresenceTable": "Live users",
+		"observedRate": "Observed upload / download rate", "rateLimit": "Rates use observed bytes between recent snapshots; unavailable until two same-session observations. These are not billed VPN usage.",
 		"nodeCPU": "Node CPU (reported)", "nodeCores": "vCPU",
 		"evidenceAlerts": "Observed network alerts", "evidenceAlertsLimit": "Recent measured evidence, not a confirmed cause of lag. Alerts clear when observations are no longer available.", "evidenceAlertsTruncated": "Alert display limit reached; inspect individual users for more evidence.", "diagnosticResults": "Diagnostic results",
 		"udpHistoryTitle": "Observed UDP transaction history", "udpHistorySamples": "UDP observed samples", "udpHistoryLeg": "Request direction",

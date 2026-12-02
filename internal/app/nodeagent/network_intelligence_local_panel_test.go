@@ -7,11 +7,14 @@ import (
 	"database/sql"
 	"encoding/binary"
 	"encoding/json"
+	"fmt"
 	"net"
 	"net/netip"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -45,6 +48,7 @@ func TestNetworkIntelligenceLocalTrafficToAuthenticatedPanel(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer udpServer.Close()
+	var rateCapture *ni.SessionCapture
 	for i, owner := range []int64{42, 42, 43} {
 		addr := net.IPv4(127, 0, 0, byte(i+1))
 		binding := ni.Binding{NodeID: 7, UserID: owner, Interface: []string{"lab-session-a", "lab-session-b", "lab-session-c"}[i], Address: netip.MustParseAddr(addr.String()), Session: "local-private-session", Generation: 1, Since: time.Now().UTC().Add(-time.Second)}
@@ -58,9 +62,40 @@ func TestNetworkIntelligenceLocalTrafficToAuthenticatedPanel(t *testing.T) {
 		defer capture.Stop()
 		localPanelUDP(t, capture, addr, i, udpServer)
 		if i == 1 {
+			rateCapture = capture
 			localPanelTCP(t, capture, addr)
 		}
 	}
+	rateClient, err := net.DialUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 2)}, udpServer.LocalAddr().(*net.UDPAddr))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rateClient.Close()
+	trafficCtx, stopTraffic := context.WithCancel(ctx)
+	triggerTraffic, trafficDone := make(chan struct{}), make(chan struct{})
+	trafficErrors := make(chan error, 1)
+	go func() {
+		defer close(trafficDone)
+		select {
+		case <-trafficCtx.Done():
+			return
+		case <-triggerTraffic:
+		}
+		for sample := byte(32); ; sample++ {
+			if err := localPanelRateExchange(rateCapture, rateClient, udpServer, sample); err != nil {
+				if trafficCtx.Err() == nil {
+					trafficErrors <- err
+				}
+				return
+			}
+			select {
+			case <-trafficCtx.Done():
+				return
+			case <-time.After(time.Second):
+			}
+		}
+	}()
+	defer func() { stopTraffic(); rateClient.Close(); udpServer.SetReadDeadline(time.Now()); <-trafficDone }()
 	stopSampling := agent.startNetworkHistorySampler(ctx)
 	defer stopSampling()
 	cert, key, err := nodeapp.GenerateCertificate("127.0.0.1")
@@ -80,7 +115,15 @@ func TestNetworkIntelligenceLocalTrafficToAuthenticatedPanel(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer listener.Close()
-	rpc := grpc.NewServer(grpc.Creds(credentials.NewTLS(&tls.Config{MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{pair}, ClientAuth: tls.RequireAndVerifyClientCert, ClientCAs: roots})))
+	var armTraffic atomic.Bool
+	var triggerOnce sync.Once
+	rpc := grpc.NewServer(grpc.Creds(credentials.NewTLS(&tls.Config{MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{pair}, ClientAuth: tls.RequireAndVerifyClientCert, ClientCAs: roots})), grpc.UnaryInterceptor(func(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
+		response, err := handler(ctx, req)
+		if metrics, ok := req.(*nodev1.MetricsRequest); ok && metrics.GetIncludeNetworkIntelligence() && err == nil && armTraffic.Load() {
+			triggerOnce.Do(func() { close(triggerTraffic) })
+		}
+		return response, err
+	}))
 	defer rpc.Stop()
 	nodev1.RegisterNodeControlServiceServer(rpc, agent)
 	nodev1.RegisterNodeRuntimeServiceServer(rpc, agent)
@@ -129,12 +172,48 @@ func TestNetworkIntelligenceLocalTrafficToAuthenticatedPanel(t *testing.T) {
 	}
 	cmd := exec.CommandContext(ctx, "go", "test", "./internal/app/api", "-run", "^TestNetworkLiveBrowserAgainstLocalNode$", "-count=1", "-v")
 	cmd.Dir = filepath.Join("..", "..", "..")
-	cmd.Env = append(os.Environ(), "ANTIMAGE_NI_LOCAL_DB="+path, "ANTIMAGE_NI_LOCAL_DASHBOARD="+dashboard)
+	cmd.Env = append(os.Environ(), "ANTIMAGE_NI_LOCAL_DB="+path, "ANTIMAGE_NI_LOCAL_DASHBOARD="+dashboard, "ANTIMAGE_NI_RATE_SOURCE="+rateClient.LocalAddr().String())
+	armTraffic.Store(true)
 	output, err := cmd.CombinedOutput()
 	t.Logf("local panel/browser: %s", output)
 	if err != nil {
 		t.Fatalf("local full-stack browser failed: %v", err)
 	}
+	select {
+	case err := <-trafficErrors:
+		t.Fatal(err)
+	default:
+	}
+}
+
+func localPanelRateExchange(c *ni.SessionCapture, client, server *net.UDPConn, nonce byte) error {
+	client.SetDeadline(time.Now().Add(2 * time.Second))
+	server.SetDeadline(time.Now().Add(2 * time.Second))
+	request := make([]byte, 20)
+	binary.BigEndian.PutUint16(request, 1)
+	binary.BigEndian.PutUint32(request[4:], 0x2112a442)
+	request[8] = nonce
+	if _, err := client.Write(request); err != nil {
+		return err
+	}
+	buf := make([]byte, 128)
+	n, peer, err := server.ReadFromUDP(buf)
+	if err != nil {
+		return err
+	}
+	if err := localPanelObserve(c, buf[:n], peer.AddrPort(), server.LocalAddr().(*net.UDPAddr).AddrPort(), false, time.Now().UTC(), false); err != nil {
+		return err
+	}
+	time.Sleep(20 * time.Millisecond)
+	binary.BigEndian.PutUint16(request, 0x101)
+	if _, err := server.WriteToUDP(request, peer); err != nil {
+		return err
+	}
+	n, err = client.Read(buf)
+	if err != nil {
+		return err
+	}
+	return localPanelObserve(c, buf[:n], server.LocalAddr().(*net.UDPAddr).AddrPort(), client.LocalAddr().(*net.UDPAddr).AddrPort(), true, time.Now().UTC(), false)
 }
 
 func localPanelUDP(t *testing.T, c *ni.SessionCapture, source net.IP, index int, server *net.UDPConn) {
@@ -215,6 +294,12 @@ func localPanelTCP(t *testing.T, c *ni.SessionCapture, source net.IP) {
 
 func localPanelPacket(t *testing.T, c *ni.SessionCapture, body []byte, source, destination netip.AddrPort, outgoing bool, at time.Time, tcp bool) {
 	t.Helper()
+	if err := localPanelObserve(c, body, source, destination, outgoing, at, tcp); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func localPanelObserve(c *ni.SessionCapture, body []byte, source, destination netip.AddrPort, outgoing bool, at time.Time, tcp bool) error {
 	header := 28
 	protocol := byte(17)
 	if tcp {
@@ -240,9 +325,10 @@ func localPanelPacket(t *testing.T, c *ni.SessionCapture, body []byte, source, d
 	copy(packet[header:], body)
 	metadata, err := ni.DecodePacket(packet)
 	if err != nil {
-		t.Fatal(err)
+		return err
 	}
 	if !c.Consume(ni.CapturedPacket{Metadata: metadata, At: at, Outgoing: outgoing}) {
-		t.Fatal("local socket observation rejected")
+		return fmt.Errorf("local socket observation rejected")
 	}
+	return nil
 }

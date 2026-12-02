@@ -120,6 +120,7 @@ func (s *Server) networkIntelligenceSnapshot() string {
 	}
 	now := time.Now().UTC()
 	flows := s.networkIntelligenceTracker.Snapshot(now)
+	uptime := time.Since(s.startedAt).Milliseconds()
 	history := s.networkIntelligenceHistory.Snapshot(flows, s.networkIntelligenceTracker.Epoch(), now)
 	if s.networkHistorySampling.Load() {
 		history.Collection = "background_sampler"
@@ -145,14 +146,18 @@ func (s *Server) networkIntelligenceSnapshot() string {
 	}
 	// Binding session identities remain local to the collector.
 	rows := make([]map[string]any, 0, len(flows))
+	epoch := s.networkIntelligenceTracker.Epoch()
 	for _, flow := range flows {
 		udp := flow.UDPQuality
 		if udp != nil && (udp.ObservedAt.IsZero() || udp.ObservedAt.After(now) || now.Sub(udp.ObservedAt) >= time.Minute) {
 			udp = nil
 		}
-		rows = append(rows, map[string]any{"user_id": flow.Binding.UserID, "node_id": flow.Binding.NodeID, "interface": flow.Binding.Interface, "source": flow.Tuple.Source.String(), "destination": flow.Tuple.Destination.String(), "protocol": flow.Tuple.Protocol, "upload_packets": flow.UploadPackets, "download_packets": flow.DownloadPackets, "upload_bytes": flow.UploadBytes, "download_bytes": flow.DownloadBytes, "observed_at": flow.At, "tcp_quality": flow.TCPQuality, "udp_quality": udp, "protocol_detection": ni.UDPApplicationDetection(udp, now), "application": s.networkIntelligenceDetector.DetectObserved(flow.Tuple, udp, now)})
+		rows = append(rows, map[string]any{"flow_id": networkIntelligenceFlowID(epoch, flow), "user_id": flow.Binding.UserID, "node_id": flow.Binding.NodeID, "interface": flow.Binding.Interface, "source": flow.Tuple.Source.String(), "destination": flow.Tuple.Destination.String(), "protocol": flow.Tuple.Protocol, "upload_packets": flow.UploadPackets, "download_packets": flow.DownloadPackets, "upload_bytes": flow.UploadBytes, "download_bytes": flow.DownloadBytes, "observed_at": flow.At, "tcp_quality": flow.TCPQuality, "udp_quality": udp, "protocol_detection": ni.UDPApplicationDetection(udp, now), "application": s.networkIntelligenceDetector.DetectObserved(flow.Tuple, udp, now)})
 	}
 	snapshot := map[string]any{"version": 1, "observed_at": now, "truncated": truncated, "flows": rows}
+	if !s.startedAt.IsZero() {
+		snapshot["sample_uptime_ms"] = uptime
+	}
 	snapshot["history"] = history
 	if infrastructure, err := s.networkIntelligenceInfrastructure.Sample(time.Now().UTC()); err == nil {
 		snapshot["infrastructure"] = infrastructure

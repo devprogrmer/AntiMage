@@ -1,6 +1,7 @@
 name: PR Build
 
 on:
+  workflow_dispatch:
   pull_request:
     branches:
       - '**'
@@ -89,8 +90,8 @@ jobs:
           platforms: linux/amd64
           push: false
           tags: |
-            devprogrmer/antimage:pr-${{ github.event.pull_request.number }}
-            ghcr.io/devprogrmer/antimage:pr-${{ github.event.pull_request.number }}
+            devprogrmer/antimage:pr-${{ github.event.pull_request.number || github.run_id }}
+            ghcr.io/devprogrmer/antimage:pr-${{ github.event.pull_request.number || github.run_id }}
 
       - name: Build Docker node image (local only)
         uses: docker/build-push-action@v6
@@ -100,5 +101,5 @@ jobs:
           platforms: linux/amd64
           push: false
           tags: |
-            devprogrmer/antimage-node:pr-${{ github.event.pull_request.number }}
-            ghcr.io/devprogrmer/antimage-node:pr-${{ github.event.pull_request.number }}
+            devprogrmer/antimage-node:pr-${{ github.event.pull_request.number || github.run_id }}
+            ghcr.io/devprogrmer/antimage-node:pr-${{ github.event.pull_request.number || github.run_id }}

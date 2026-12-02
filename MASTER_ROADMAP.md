@@ -2,6 +2,35 @@
 
 ## Current continuation — durable UDP history and alerts, 2026-12-02
 
+Current local work after pushed6847a0d9: live observed transfer rates are now
+wired to flow rows and account/node totals. Lease-scoped opaque IDs include the
+random tracker epoch/account/node/interface/session/generation/tuple; monotonic
+node uptime provides the interval. No IP-only/legacy fallback, extra worker,
+RPC, packet-path work, billing or TC change. First/invalid/stale/reset samples
+remain unavailable; account totals deduplicate and explicitly label partial
+coverage. New Go identity and six frontend tests pass; full node/collector Go
+suites pass and all127 frontend tests pass. Initial real local socket→mTLS→API→
+browser per-flow rate equality passed; final monotonic/account-total browser
+validation also passed (17.875s), with exact rate/counter comparison, two users,
+three sessions, authenticated permissions and real subsequent UDP exchanges.
+Updated production dashboard build and Linux amd64 node test cross-build pass. See
+docs/network-intelligence-observed-rates.md. Final review/push follows; Linux
+race/real WireGuard validation on the new source is still mandatory.
+
+CI note: on6847a0d9 only the push-triggered database suite appeared, passed all
+engines (run46934245720); no missing PR workflow is counted successful. Manually
+dispatched the unchanged Native workflow46935467541 on that exact head to
+validate the quota fix while independent work continues. It remains running at
+inspection. PR Build gains workflow_dispatch with local-only image-tag fallback;
+all checks and push:false remain unchanged. After the next validated push,
+explicitly dispatch missing workflows against the feature branch if necessary.
+NEXT SESSION CONTINUATION (latest): finish current build and actual rate browser
+checks, review and push the live-rates/manual-CI batch. Inspect Native46935467541
+and all final-head workflows, especially combined OpenVPN quota. Then complete
+remaining SQL/TCP multi-user load, representative full staging/service/tunnel
+recovery, infrastructure/application and release acceptance. Keep PR Draft;
+no Merge before actual acceptance and no Production operations.
+
 Latest runtime evidence on fb78e118: PR Build, Binary Build, all three database
 engines and Network Intelligence run 46904413671 passed. Logs confirm 21/21 real
 Linux capture iterations kept their 100ms deadlines; the new sustained history

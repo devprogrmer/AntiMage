@@ -1,5 +1,18 @@
 # Anti-Mage Network Intelligence project state
 
+Latest local work: observed flow and account/node transfer rates, opaque lease-
+scoped flow identity and monotonic sample clock. Safe reset/old-node/missing/
+stale behavior is N/A; totals deduplicate and mark partial coverage. Go identity,
+full node/collector suites and127 frontend tests pass. Actual final monotonic
+flow/account browser validation passes17.875s; updated dashboard production build
+and Linux amd64 cross-build pass. No added worker/RPC or accounting/TC change.
+Final review/push follows; Linux final-head verification remains. Remote6847a0d9 has successful database run
+46934245720; PR-triggered workflows did not appear. Manual Native46935467541 is
+running on that exact SHA. PR Build gets a safe manual trigger (push:false).
+NEXT_ACTION: finish build/browser/review/push rates batch, dispatch missing
+final-head CI explicitly, inspect quota fix and continue remaining Stage0–15
+acceptance. No Ready/Merge/Production operations.
+
 Authoritative latest evidence: fb78e118 passes PR Build/race, Binary Build,
 SQLite/MySQL/MariaDB and Network Intelligence46904413671. Capture21/21 passes;
 actual sustained WireGuard history test passed41.27s, all three ON runs retained

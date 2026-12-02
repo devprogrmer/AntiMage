@@ -7,6 +7,14 @@ const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_C
 try {
 	const page = await browser.newPage();
 	const errors = [];
+	const rateSnapshots = [];
+	page.on("response", async res => {
+		const url = new URL(res.url());
+		if (res.status() === 200 && url.pathname.endsWith("/network-intelligence/node") && !url.searchParams.has("diagnose")) {
+			rateSnapshots.push(await res.json());
+			if (rateSnapshots.length > 4) rateSnapshots.shift();
+		}
+	});
 	page.on("pageerror", error => errors.push(error.message));
 	await page.addInitScript(() => localStorage.setItem("i18nextLng", "en"));
 	for (const suffix of ["node?node_id=7", "node?node_id=7&diagnose=true", "presence"]) {
@@ -100,6 +108,27 @@ try {
 	}
 	await expect(page.getByText(`${slowResult.interface} · ${slowResult.source} · udp`, { exact: true })).toHaveCount(2);
 	expect(JSON.stringify(diagnostics)).not.toMatch(/packet_loss|game_server_instability|mtu_mismatch/);
+	const rateSource = process.env.ANTIMAGE_NI_RATE_SOURCE;
+	if (!rateSource) throw new Error("Actual local traffic source required for rate validation");
+	const rateCell = page.getByRole("row").filter({has:page.getByRole("cell",{name:rateSource,exact:true})}).getByLabel("Observed upload / download rate",{exact:true});
+	await expect.poll(async()=>{
+		if (!(await rateCell.count())) return false;
+		const text = await rateCell.innerText();
+		return !text.includes("N/A") && text.split(" / ").every(part=>Number.parseFloat(part)>0);
+	},{timeout:15000}).toBe(true);
+	const measured = rateSnapshots.filter(s=>s.flows?.some(f=>f.source===rateSource)).slice(-2);
+	expect(measured).toHaveLength(2);
+	const beforeRate = measured[0].flows.find(f=>f.source===rateSource);
+	const afterRate = measured[1].flows.find(f=>f.source===rateSource);
+	expect(afterRate.flow_id).toMatch(/^[a-f0-9]{64}$/);
+	expect(beforeRate.flow_id).toBe(afterRate.flow_id);
+	const seconds=(measured[1].sample_uptime_ms-measured[0].sample_uptime_ms)/1000;
+	const displayed=(await rateCell.innerText()).split(" / ").map(Number.parseFloat);
+	expect(displayed[0]).toBeCloseTo((afterRate.upload_bytes-beforeRate.upload_bytes)/seconds,2);
+	expect(displayed[1]).toBeCloseTo((afterRate.download_bytes-beforeRate.download_bytes)/seconds,2);
+	const accountCell=page.getByRole("table",{name:"Live users",exact:true}).getByRole("row").filter({hasText:"local-multi-session"}).getByLabel("Observed account rate on node",{exact:true});
+	await expect(accountCell).not.toContainText("N/A");
+	expect(Number.parseFloat(await accountCell.innerText())).toBeGreaterThan(0);
 	expect(errors).toEqual([]);
 	const restrictedLogin=await page.request.post(`${origin}/api/auth/login`,{headers:{Origin:origin},data:{username:"local-restricted",password:"local-fixture-password"}});
 	expect(restrictedLogin.status()).toBe(200);

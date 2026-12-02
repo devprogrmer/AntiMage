@@ -16,6 +16,7 @@ export type ACKQuality = {
 	jitter_ms: number | null;
 };
 export type NetworkFlow = {
+	flow_id?: string;
 	user_id: number;
 	node_id: number;
 	interface: string;
@@ -49,6 +50,7 @@ export type NetworkFlow = {
 	} | null;
 };
 export type NetworkSnapshot = {
+	sample_uptime_ms?: number;
 	alerts?: { node_id: number; user_id?: number; observed_at: string; finding: DiagnosticFinding }[];
 	alerts_truncated?: boolean;
 	node_resources?: {

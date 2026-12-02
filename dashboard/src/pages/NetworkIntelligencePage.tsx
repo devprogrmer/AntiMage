@@ -28,6 +28,8 @@ import NetworkOptimizationPanel from "components/NetworkOptimizationPanel";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AdminRole } from "types/Admin";
+import { formatBytes } from "utils/formatByte";
+import { networkFlowRates, networkAccountRate, type ObservedFlowRate } from "utils/networkFlowRates";
 import {
 	getNetworkDiagnostics,
 	getNetworkPresence,
@@ -40,6 +42,7 @@ import {
 const milliseconds = (value: number | null | undefined) =>
 	value == null || !Number.isFinite(value) ? "N/A" : `${value.toFixed(1)} ms`;
 const bytes = (value: number) => new Intl.NumberFormat().format(value);
+const rate = (value: number | undefined) => value === undefined ? "N/A" : value > 0 && value < 1 ? `${value.toFixed(2)} B/s` : `${formatBytes(value)}/s`;
 
 export default function NetworkIntelligencePage() {
 	const { t } = useTranslation();
@@ -54,6 +57,13 @@ export default function NetworkIntelligencePage() {
 	const [node, setNode] = useState("");
 	const [search, setSearch] = useState("");
 	const [snapshot, setSnapshot] = useState<NetworkSnapshot | null>(null);
+	const rateBaseline = useRef<NetworkSnapshot | null>(null);
+	const [flowRates, setFlowRates] = useState<Map<string, ObservedFlowRate>>(new Map());
+	useEffect(() => {
+		const current = allowed ? snapshot : null;
+		setFlowRates(networkFlowRates(rateBaseline.current, current, Number(node)));
+		rateBaseline.current = current;
+	}, [snapshot, node, allowed]);
 	const [error, setError] = useState("");
 	const [loading, setLoading] = useState(false);
 	const [refresh, setRefresh] = useState(0);
@@ -172,6 +182,10 @@ export default function NetworkIntelligencePage() {
 	const flows = (snapshot?.flows || []).filter(
 		(flow) => !search || users.some((user) => user.user_id === flow.user_id),
 	);
+	const accountRate = (item: NetworkPresence) => {
+		const value = networkAccountRate(snapshot, flowRates, item.node_id, item.user_id);
+		return value ? <>{rate(value.upload)} / {rate(value.download)} {value.partial && <Badge>{label("partialRate", "Partial sample")}</Badge>}</> : "N/A";
+	};
 	if (!getUserIsSuccess) return <Spinner />;
 	if (!allowed)
 		return (
@@ -236,12 +250,13 @@ export default function NetworkIntelligencePage() {
 			</Stack>
 			<Box borderWidth="1px" borderRadius="xl" overflow="hidden">
 				<TableContainer>
-					<Table size="sm">
+					<Table size="sm" aria-label={label("livePresenceTable", "Live users")}>
 						<Thead>
 							<Tr>
 								<Th>{label("user", "User")}</Th>
 								<Th>{label("node", "Node")}</Th>
 								<Th>VPN</Th>
+								<Th>{label("accountRate", "Observed account rate on node")}</Th>
 								<Th>{label("lastSeen", "Last observed")}</Th>
 							</Tr>
 						</Thead>
@@ -255,6 +270,7 @@ export default function NetworkIntelligencePage() {
 									<Td>
 										<Badge>{item.vpn_protocol}</Badge>
 									</Td>
+									<Td dir="ltr" aria-label={label("accountRate", "Observed account rate on node")}>{accountRate(item)}</Td>
 									<Td>{new Date(item.last_seen_at).toLocaleString()}</Td>
 								</Tr>
 							))}
@@ -318,6 +334,7 @@ export default function NetworkIntelligencePage() {
 			)}
 			{node && (
 				<Box borderWidth="1px" borderRadius="xl" overflow="hidden">
+					<Text fontSize="xs" p={2} color="panel.textMuted">{label("rateLimit", "Rates use observed bytes between recent snapshots; unavailable until two same-session observations. These are not billed VPN usage.")}</Text>
 					<TableContainer>
 						<Table size="sm">
 							<Thead>
@@ -328,6 +345,7 @@ export default function NetworkIntelligencePage() {
 									<Th>{label("source", "Assigned source")}</Th>
 									<Th>{label("interface", "Interface")}</Th>
 									<Th>{label("traffic", "Upload / download bytes")}</Th>
+									<Th>{label("observedRate", "Observed upload / download rate")}</Th>
 									<Th>{label("packets", "Upload / download packets")}</Th>
 									<Th>{label("exchangeDestination", "Node → destination RTT")}</Th>
 									<Th>{label("exchangeClient", "Node → client RTT")}</Th>
@@ -375,6 +393,9 @@ export default function NetworkIntelligencePage() {
 										<Td dir="ltr">{flow.interface}</Td>
 										<Td>
 											{bytes(flow.upload_bytes)} / {bytes(flow.download_bytes)}
+										</Td>
+										<Td dir="ltr" aria-label={label("observedRate", "Observed upload / download rate")}>
+											{rate(flowRates.get(flow.flow_id || "")?.upload)} / {rate(flowRates.get(flow.flow_id || "")?.download)}
 										</Td>
 										<Td>
 											{bytes(flow.upload_packets)} /{" "}
