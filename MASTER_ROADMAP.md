@@ -1,5 +1,48 @@
 # Anti-Mage Network Intelligence
 
+## NEXT SESSION CONTINUATION — final-head validation, 2026-12-02
+
+Pushed head f94b92c487a9725567bacfd5eeffdcb167631031 has successful
+Network Intelligence46939401750 (both actual Linux WireGuard and browser jobs),
+Binary Build46939401759 and all SQLite/MySQL/MariaDB jobs46939401762 and
+46939660694. Actual flow/account rate browser passed18.76s, node version recovery
+9.25s, panel binary rollback5.84s, browser failure recovery21.73s and four-process
+backup/flag rollback7.72s. Raw evidence: artifacts/ni-rates-linux-ci.log.
+Unpaced WireGuard OFF/ON medians600.201/543.591Mbps (-9.432%), node CPU
+0.839/6.502ms; separate paced history workload13.6736/13.6735Mbps, CPU ON48.934ms.
+Both workloads had zero echo/capture/NIC drops. These are isolated fixtures,
+not production capacity or completed SQL/TCP multi-user performance acceptance.
+
+Previous quota correction is now validated: actual combined lifecycle job
+143655824514 on6847a0d9 succeeded in run46935467541. On f94b92c4 PR Build
+46939401801 and native-xray143669559125 failed before executing Xray tests:
+the same immutable GHCR blob download terminated with EOF in both logs.
+Current follow-up adds three bounded identical-digest pull attempts, retaining
+failure after exhaustion; four no-network tests verify success, retries, hard
+failure and mutable-image rejection. Restricted Git Bash launch was denied;
+the identical authorized tests passed. No TLS/digest/check/test bypass.
+
+Independent follow-up bounds UDP reads to500 rows per indexed leg before the
+final500-row merge in one SQL statement. New100000-row test performs32 reads
+across8 concurrent callers, asserting every scope/measurement/timestamp/tie order,
+inclusive cutoff, absent account and one-leg dominance. Local SQLite baseline
+2.194s versus34.291ms after optimization for32 reads; not a2-vCPU production
+benchmark. Existing three-engine durable repository CI selector includes this
+test; external MySQL/MariaDB execution is required before accepting compatibility.
+No schema/retention/cap/API change. Isolation workflow now includes utility,
+locale, config, migration and backup-history dependency changes.
+Full local collector suite initially hit a restricted UDP loopback timeout;
+the identical authorized full suite passed2.924s, flow-identity tests0.209s.
+All durable history tests passed, including the capacity/concurrency scenario.
+
+NEXT_ACTION: finish local repository validation, review/commit/push this bounded
+SQL and registry-retry batch. Verify actual MySQL/MariaDB capacity/read tests,
+PR Build/race, Native and isolation on that new SHA; do not reuse old-head passes.
+Continue outstanding combined SQL/TCP multi-user load, representative full
+service/tunnel recovery, application/infrastructure and release acceptance.
+Real game-client staging remains unavailable; query protocol evidence does not
+prove gameplay. Keep PR Draft until all gates pass; no Production operations.
+
 ## Current continuation — durable UDP history and alerts, 2026-12-02
 
 Current local work after pushed6847a0d9: live observed transfer rates are now

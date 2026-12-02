@@ -3,6 +3,7 @@ package networkintelligence
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"math"
 	"os"
 	"sync"
@@ -125,5 +126,92 @@ func TestDurableHistoryUDPAndTCPShareConcurrentCapacity(t *testing.T) {
 	}
 	if err := repo.Prune(ctx, now.Add(8*24*time.Hour)); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestDurableHistoryUDPConcurrentReadsAtCapacity(t *testing.T) {
+	db := openUDPHistoryTestDB(t)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	start := time.Now().UTC().Truncate(time.Millisecond).Add(-time.Minute)
+	for _, leg := range []string{"upload", "download"} {
+		if _, err := db.ExecContext(ctx, `INSERT INTO network_udp_quality_history
+			(node_id,user_id,leg,observed_at,transaction_rtt_ms,samples) VALUES (7,42,?,?,20,1)`, leg, start.UnixMilli()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// 50000 observations per leg, created in bounded logarithmic insert batches.
+	for seeded := 1; seeded < 50000; {
+		add := min(seeded, 50000-seeded)
+		if _, err := db.ExecContext(ctx, `INSERT INTO network_udp_quality_history
+			(node_id,user_id,leg,observed_at,transaction_rtt_ms,samples)
+			SELECT node_id,user_id,leg,observed_at+?,transaction_rtt_ms,samples
+			FROM network_udp_quality_history WHERE node_id=7 AND user_id=42 AND observed_at<?`, seeded, start.UnixMilli()+int64(add)); err != nil {
+			t.Fatal(err)
+		}
+		seeded += add
+	}
+	var count int
+	if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM network_udp_quality_history").Scan(&count); err != nil || count != 100000 {
+		t.Fatalf("capacity fixture: rows=%d error=%v", count, err)
+	}
+	repo := &HistoryRepository{DB: db, IncludeUDP: true}
+	began := time.Now()
+	var wg sync.WaitGroup
+	results := make(chan error, 8)
+	for range 8 {
+		wg.Go(func() {
+			for range 4 {
+				rows, err := repo.ListUDP(ctx, 7, 42, start)
+				if err != nil {
+					results <- err
+					return
+				}
+				if len(rows) != 500 {
+					results <- fmt.Errorf("bounded read: got %d rows", len(rows))
+					return
+				}
+				for i, row := range rows {
+					leg := "download"
+					if i%2 == 1 {
+						leg = "upload"
+					}
+					want := start.Add(time.Duration(49999-i/2) * time.Millisecond)
+					if row.NodeID != 7 || row.UserID != 42 || row.Leg != leg || !row.ObservedAt.Equal(want) || row.Samples != 1 || row.TransactionRTTMilliseconds == nil || *row.TransactionRTTMilliseconds != 20 {
+						results <- fmt.Errorf("row %d lost scope/order/measurement: %+v", i, row)
+						return
+					}
+				}
+			}
+			results <- nil
+		})
+	}
+	wg.Wait()
+	close(results)
+	for err := range results {
+		if err != nil {
+			t.Error(err)
+		}
+	}
+	t.Logf("100000-row UDP history: 32 reads across 8 concurrent callers took %s", time.Since(began))
+	rows, err := repo.ListUDP(ctx, 7, 42, start.Add(49999*time.Millisecond))
+	if err != nil || len(rows) != 2 {
+		t.Fatalf("inclusive cutoff: rows=%d error=%v", len(rows), err)
+	}
+	rows, err = repo.ListUDP(ctx, 7, 43, start)
+	if err != nil || len(rows) != 0 {
+		t.Fatalf("other account leaked rows=%d error=%v", len(rows), err)
+	}
+	if _, err := db.ExecContext(ctx, "DELETE FROM network_udp_quality_history WHERE node_id=7 AND user_id=42 AND leg='upload'"); err != nil {
+		t.Fatal(err)
+	}
+	rows, err = repo.ListUDP(ctx, 7, 42, start)
+	if err != nil || len(rows) != 500 {
+		t.Fatalf("one-leg history: rows=%d error=%v", len(rows), err)
+	}
+	for i, row := range rows {
+		if row.Leg != "download" || !row.ObservedAt.Equal(start.Add(time.Duration(49999-i)*time.Millisecond)) {
+			t.Fatalf("one-leg row %d has wrong order: %+v", i, row)
+		}
 	}
 }

@@ -90,7 +90,18 @@ func (r *HistoryRepository) ListUDP(ctx context.Context, nodeID, userID int64, s
 	if !r.IncludeUDP {
 		return result, nil
 	}
-	rows, err := r.DB.QueryContext(ctx, "SELECT leg,observed_at,transaction_rtt_ms,jitter_ms,samples FROM network_udp_quality_history WHERE node_id=? AND user_id=? AND observed_at>=? ORDER BY observed_at DESC,leg LIMIT 500", nodeID, userID, since.UnixMilli())
+	// The primary key is (node,user,leg,time). Bound each indexed leg before
+	// sorting across them, rather than scanning/sorting an account's full seven
+	// days. No omitted row can enter the final 500 when its own leg has 500
+	// newer rows. One statement preserves the database read-snapshot contract.
+	rows, err := r.DB.QueryContext(ctx, `SELECT leg,observed_at,transaction_rtt_ms,jitter_ms,samples FROM
+		(SELECT leg,observed_at,transaction_rtt_ms,jitter_ms,samples FROM network_udp_quality_history
+		 WHERE node_id=? AND user_id=? AND leg='upload' AND observed_at>=? ORDER BY observed_at DESC LIMIT 500) AS upload_history
+		UNION ALL
+		SELECT leg,observed_at,transaction_rtt_ms,jitter_ms,samples FROM
+		(SELECT leg,observed_at,transaction_rtt_ms,jitter_ms,samples FROM network_udp_quality_history
+		 WHERE node_id=? AND user_id=? AND leg='download' AND observed_at>=? ORDER BY observed_at DESC LIMIT 500) AS download_history
+		ORDER BY observed_at DESC,leg LIMIT 500`, nodeID, userID, since.UnixMilli(), nodeID, userID, since.UnixMilli())
 	if err != nil {
 		return nil, err
 	}

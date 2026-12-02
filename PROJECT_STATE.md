@@ -1,5 +1,18 @@
 # Anti-Mage Network Intelligence project state
 
+Latest verified pushed SHA:f94b92c487a9725567bacfd5eeffdcb167631031.
+WireGuard/browser isolation46939401750, all binary builds46939401759 and all
+three database engines46939401762/46939660694 passed. Current PR Build and Xray
+failed on identical pinned-image registry EOF before executing their tests.
+Follow-up retains digest and adds bounded pulls with four passing shell tests.
+Combined quota lifecycle on previous6847a0d9 now passed143655824514.
+New100000-row UDP history concurrent-read regression verifies full order/scope,
+ties/cutoff and one-leg behavior. Indexed per-leg SQL bounds merge work to1000
+rows; local32-read timing2.194s before/34.291ms after. Three-engine execution
+still required. NEXT_ACTION: validate/review/push current batch and verify all
+new-head CI including actual external SQL; continue open Stage0–15 acceptance.
+No Ready/Merge/Production claim; roadmap's newest entry is authoritative.
+
 Latest local work: observed flow and account/node transfer rates, opaque lease-
 scoped flow identity and monotonic sample clock. Safe reset/old-node/missing/
 stale behavior is N/A; totals deduplicate and mark partial coverage. Go identity,
