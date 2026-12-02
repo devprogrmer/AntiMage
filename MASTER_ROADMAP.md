@@ -2,6 +2,31 @@
 
 ## Current continuation — durable UDP history and alerts, 2026-12-02
 
+Delivery/evidence update: batch committed/pushed as 41adf2e6. Database matrix
+46894705629 passed all three engines; inspected actual MySQL/MariaDB native
+backup logs confirming post-SQL restore failure rollback with seeded UDP rows.
+Binary Build passed. Network Intelligence run 46894705477 passed both jobs.
+Inspected logs confirm Linux sampler/join tests, actual UDP-history/alerts browser
+(11.47s), panel binary rollback (7.06s), four-process recovery (8.86s) passed.
+The 2-vCPU/2-GiB guest sampler benchmark measured 0.719/1.153/4.082 ms for
+8/128/4096 flows; 20060/60232/1336371 bytes allocated per operation. The unchanged
+forwarding fixture measured median OFF/ON 345.637/316.111 Mbps (-8.542%), CPU
+1.698/9.834 ms, zero echo-loss delta, exact 10000 captured/published packets,
+zero capture/NIC drops and ON RSS 22.60–23.42 MB. This variability/regression
+versus earlier runs is not waived by green CI; Stage 13 remains open pending
+repeatable acceptance and combined background/history load evidence.
+Other workflows were still running at this inspection.
+Remote dev remains c1a35e44; the feature head is 123 commits ahead, zero behind.
+PR metadata now describes current functionality/evidence instead of old gates.
+
+Independent review reproduced publication starvation: two reads of 200 stable
+UDP account samples exposed only the same 128 accounts. Red→green regression
+now requires coverage of all 200 over two polls for both TCP and UDP, including
+interleaved background samples. Publication rotates without increasing the
+128-point budget, and background collection does not consume its cursor or
+serialize/copy unused response history. This follow-up is local pending final
+tests/push; it has no final-head CI evidence yet.
+
 This entry supersedes older NEXT_ACTION entries below. User has no real
 game-client staging environment and authorized Merge only if all work is done;
 this is not a waiver of acceptance criteria. PR must remain Draft until verified.
@@ -32,11 +57,13 @@ attempted on Windows and failed on unavailable os.killpg; Linux CI is required.
 Native MySQL/MariaDB backup test now seeds and checks UDP rows across success
 and post-SQL file-failure automatic rollback; not yet executed on this new code.
 
-NEXT SESSION CONTINUATION: finish final local review/tests, commit/push this
-batch excluding existing native-session-outbox and ignored artifacts. Inspect
-all new-head CI jobs, especially migration 96 + UDP concurrent capacity on real
-MySQL/MariaDB, native UDP backup recovery, Linux race, recovery browser and
-sampler/forwarding benchmarks. Fix actual failures. Reconcile all Stage 0–15
+NEXT SESSION CONTINUATION: finish publication-rotation regression/review and
+push that follow-up excluding native-session-outbox and ignored artifacts.
+Inspect ongoing 41adf2e6 CI and then every final-head job, especially Linux race,
+recovery browser and sampler/forwarding benchmarks. Migration 96 + concurrent
+TCP/UDP admission and native UDP backup recovery already passed all applicable
+database matrix jobs on 41adf2e6; preserve those checks on the new head.
+Fix actual failures. Reconcile all Stage 0–15
 acceptance including bounded-history coverage, full staging and final release
 artifacts/runbooks; no real-game-client pass is available. Do not mark any
 unverified gate Complete, make PR Ready, Merge or deploy based on local tests.

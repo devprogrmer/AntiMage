@@ -47,6 +47,67 @@ func udpHistoryTestFlow(now time.Time) ni.Flow {
 	return flow
 }
 
+func TestNetworkHistoryUDPPublicationRotatesBeyondResponseLimit(t *testing.T) {
+	now := time.Now().UTC()
+	flows := make([]ni.Flow, 200)
+	for i := range flows {
+		flows[i] = udpHistoryTestFlow(now)
+		flows[i].Binding.UserID = int64(i + 1)
+	}
+	var sampler networkHistorySampler
+	seen := map[int64]bool{}
+	for range 2 {
+		sampler.sample(flows, "epoch", now)
+		result := sampler.Snapshot(flows, "epoch", now)
+		if !result.Truncated || len(result.UDPPoints) != 128 {
+			t.Fatalf("publication budget: %+v", result)
+		}
+		for _, p := range result.UDPPoints {
+			seen[p.UserID] = true
+		}
+	}
+	if len(seen) != 200 {
+		t.Fatalf("publication repeatedly hides accounts outside first response: covered=%d", len(seen))
+	}
+}
+
+func TestNetworkHistoryTCPPublicationRotatesBeyondResponseLimit(t *testing.T) {
+	now := time.Now().UTC()
+	flows := make([]ni.Flow, 200)
+	for i := range flows {
+		flows[i] = historyTestFlow(now, "192.0.2.1:443", 2, 50, 0)
+		flows[i].Binding.UserID = int64(i + 1)
+	}
+	var sampler networkHistorySampler
+	seen := map[int64]bool{}
+	for range 2 {
+		sampler.sample(flows, "epoch", now)
+		result := sampler.Snapshot(flows, "epoch", now)
+		if !result.Truncated || len(result.Points) != 128 {
+			t.Fatalf("TCP response budget: %+v", result)
+		}
+		for _, p := range result.Points {
+			seen[p.UserID] = true
+		}
+	}
+	if len(seen) != 200 {
+		t.Fatalf("TCP account coverage=%d", len(seen))
+	}
+}
+
+func TestNetworkHistoryRotationPreservesOrderAndCopies(t *testing.T) {
+	points := []int{0, 1, 2, 3, 4}
+	cursor := 3
+	got := publishHistoryRotation(points, 3, &cursor)
+	if len(got) != 3 || got[0] != 0 || got[1] != 3 || got[2] != 4 || cursor != 1 {
+		t.Fatalf("wrapped order/cursor: %v %d", got, cursor)
+	}
+	got[0] = 99
+	if points[0] != 0 {
+		t.Fatal("publication aliases retained history")
+	}
+}
+
 func TestNetworkHistoryUDPUsesMeasurementTimeAndSeparateSeries(t *testing.T) {
 	now := time.Now().UTC()
 	flow := udpHistoryTestFlow(now)

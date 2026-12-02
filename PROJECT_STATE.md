@@ -1,5 +1,22 @@
 # Anti-Mage Network Intelligence project state
 
+Latest delivery/evidence: pushed 41adf2e6; SQLite/MySQL/MariaDB matrix
+46894705629 and Binary Build passed. Native database log review confirms UDP
+history survived real full restore and post-SQL failure automatic rollback.
+Dev base unchanged c1a35e44, behind=0. PR description refreshed, still Draft.
+Linux run 46894705477 passed both guest/browser jobs; logs confirm new history
+sampler flags/join, UDP persistence/automatic alerts and backup/binary recovery.
+Sampler at 4096 flows: 4.082ms/op, 1336371 B/op on 2-vCPU/2-GiB. Forwarding
+OFF/ON median 345.637/316.111 Mbps (-8.542%); CPU 1.698/9.834ms, zero loss/drop
+delta, exact10000 packets. Green test does not close performance acceptance;
+repeatability and combined history/forwarding load remain to verify.
+Follow-up found/fixed repeated first-128 publication starvation: independent
+background collection no longer consumes publication, and TCP/UDP responses
+rotate within the same cap. Both 200-account tests pass locally including
+interleaved background samples; Linux/final-head validation remains required.
+NEXT_ACTION: test/review/push this follow-up; inspect ongoing and final-head CI,
+then remaining staging/resource/release gates. No Ready/Merge/Production action.
+
 2026-12-02 latest: durable UDP history and automatic evidence alerts are now
 implemented locally (migration 96), separately from TCP ACK history. Real local
 node/mTLS/API/SQLite/browser integration passes, including visible automatic

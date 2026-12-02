@@ -28,7 +28,7 @@ func (s *Server) startNetworkHistorySamplerWithTicks(ctx context.Context, ticks 
 			return
 		}
 		now := time.Now().UTC()
-		s.networkIntelligenceHistory.Snapshot(s.networkIntelligenceTracker.Snapshot(now), s.networkIntelligenceTracker.Epoch(), now)
+		s.networkIntelligenceHistory.sample(s.networkIntelligenceTracker.Snapshot(now), s.networkIntelligenceTracker.Epoch(), now)
 	}
 	go func() {
 		defer close(done)

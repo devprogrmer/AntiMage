@@ -21,6 +21,8 @@ type networkHistorySampler struct {
 	udpLast    map[udpHistoryScope]time.Time
 	udpPoints  []ni.UDPHistoryPoint
 	udpLimited bool
+
+	tcpPublicationCursor, udpPublicationCursor int
 }
 
 type networkHistoryPoint struct {
@@ -55,6 +57,14 @@ type networkHistoryAggregate struct {
 // volatile, with an optional bounded background sampler. Poll timestamps never
 // become observation times.
 func (s *networkHistorySampler) Snapshot(flows []ni.Flow, epoch string, now time.Time) networkHistorySnapshot {
+	return s.snapshot(flows, epoch, now, true)
+}
+
+func (s *networkHistorySampler) sample(flows []ni.Flow, epoch string, now time.Time) {
+	s.snapshot(flows, epoch, now, false)
+}
+
+func (s *networkHistorySampler) snapshot(flows []ni.Flow, epoch string, now time.Time, publish bool) networkHistorySnapshot {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	result := networkHistorySnapshot{Storage: "volatile", Collection: "on_telemetry_read", Points: []networkHistoryPoint{}}
@@ -137,6 +147,10 @@ func (s *networkHistorySampler) Snapshot(flows []ni.Flow, epoch string, now time
 			s.last[scope] = a.at
 		}
 	}
+	if !publish {
+		s.udpSnapshot(flows, now)
+		return result
+	}
 	for scope := range s.last {
 		for _, point := range s.history.Snapshot(scope.node, scope.user, now) {
 			result.Points = append(result.Points, networkHistoryPoint{NodeID: point.NodeID, UserID: point.UserID, At: point.At, Method: "tcp_ack_upload_observation", ACKRTT: networkHistoryMilliseconds(point.ACKRTT), Jitter: networkHistoryMilliseconds(point.Jitter), RetransmissionDelta: point.RetransmissionDelta, Findings: point.Findings})
@@ -158,13 +172,31 @@ func (s *networkHistorySampler) Snapshot(flows []ni.Flow, epoch string, now time
 		udpLimit = 64
 	}
 	result.Truncated = len(result.Points) > tcpLimit || len(result.UDPPoints) > udpLimit || s.udpLimited
-	if len(result.Points) > tcpLimit {
-		result.Points = result.Points[:tcpLimit]
+	result.Points = publishHistoryRotation(result.Points, tcpLimit, &s.tcpPublicationCursor)
+	result.UDPPoints = publishHistoryRotation(result.UDPPoints, udpLimit, &s.udpPublicationCursor)
+	return result
+}
+
+// Polls rotate over retained samples instead of repeatedly hiding accounts
+// beyond the first response. Background sampling never consumes this cursor.
+// Copying under mu also prevents a later sample from mutating an RPC response.
+func publishHistoryRotation[T any](points []T, limit int, cursor *int) []T {
+	if len(points) <= limit {
+		*cursor = 0
+		return append([]T{}, points...)
 	}
-	if len(result.UDPPoints) > udpLimit {
-		result.UDPPoints = result.UDPPoints[:udpLimit]
+	start := *cursor % len(points)
+	result := make([]T, limit)
+	end := start + limit
+	if end <= len(points) {
+		copy(result, points[start:end])
+	} else {
+		// Preserve the input's newest-first order even when selection wraps.
+		head := end - len(points)
+		copy(result, points[:head])
+		copy(result[head:], points[start:])
 	}
-	result.UDPPoints = append([]ni.UDPHistoryPoint(nil), result.UDPPoints...)
+	*cursor = end % len(points)
 	return result
 }
 

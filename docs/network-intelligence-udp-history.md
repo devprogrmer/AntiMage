@@ -23,7 +23,10 @@ for thirty minutes and publishes at most 128 combined TCP/UDP samples per
 response (64 each when both exist). Sampling uses independent per-leg
 measurement timestamps and a minimum five-second interval. Stale/future,
 ambiguous, unsupported protocol and Source server-query timings are excluded.
-Response truncation is explicit. This is bounded sampled history, not a
+Response truncation is explicit. Publication rotates across retained samples
+on telemetry reads; background sampling does not consume the publication cursor.
+This avoids repeatedly hiding the same accounts behind the response limit.
+This is bounded sampled history, not a
 complete capture of every transaction or every account at arbitrary load.
 
 The existing panel worker still rotates four nodes and eight account IDs per
@@ -53,5 +56,8 @@ history path, mixed concurrent 100000-row admission boundary, scoped collector
 rotation, four-process SQLite backup/restore/restart/flag rollback and actual
 current→baseline→current panel binary rollback. MySQL/MariaDB migration 96,
 native backup recovery, Linux race and updated forwarding-resource validation
-must be verified in CI before release. A real game-client field environment is
+must be verified in CI before release. Database run 46894705629 on 41adf2e6
+subsequently passed all three engines, including native MySQL/MariaDB UDP history
+backup recovery; Linux race/forwarding/recovery results still require inspection.
+A real game-client field environment is
 unavailable; no game-client acceptance is claimed.
