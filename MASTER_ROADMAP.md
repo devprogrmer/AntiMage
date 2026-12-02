@@ -1,5 +1,35 @@
 # Anti-Mage Network Intelligence
 
+## NEXT SESSION CONTINUATION — update rollback guard, 2026-12-02
+
+Head4f2f059ba3b2f126104575c3c400c998aeb512d6 was pushed. Explicit final-head
+workflows: PR Build46942613149, Native46942620676, Isolation46942628012,
+Database46942634763, Binary46942641457. Database is successful on all three
+engines, including the actual100000-row UDP concurrent read test and native
+backup/restore. Native Xray now succeeds with immutable-image pull retry.
+Remaining workflows are not yet all completed and are not counted passed.
+
+Independent release review reproduced a genuine installer rollback gap:
+set-e exited immediately when systemctl start returned nonzero, bypassing
+the existing inactive-service restore branch. Both node installer variants
+now route stop/start failures into that same restore path. Xray installer
+refresh runs before any binary replacement, so its failure leaves old binary
+and metadata intact without touching services. Ten tests execute the actual
+update dispatch functions against real private temporary files: successful
+upgrade, inactive health, failed start, failed stop, failed prerequisite refresh,
+for both variants. Initial failed-start test was red, all ten now pass (1.597s).
+No real systemd/Docker/network operations in these tests: they validate dispatch
+and file rollback, not service-manager/tunnel continuity. Shell syntax and
+diff checks pass. Existing installer shell suite cannot complete locally
+because jq is unavailable; its CI check remains required and is not waived.
+
+NEXT_ACTION: review/commit/push installer rollback batch; finish full CI on
+that exact SHA. Database verbose test output is enabled to retain actual
+capacity/concurrency timing evidence. Continue remaining combined SQL/TCP
+multi-user forwarding load, representative systemd/tunnel staging recovery,
+application/infrastructure and release gates. Do not mark Ready/Merge solely
+from green unit tests or isolated fixtures. No Production access or changes.
+
 ## NEXT SESSION CONTINUATION — final-head validation, 2026-12-02
 
 Pushed head f94b92c487a9725567bacfd5eeffdcb167631031 has successful

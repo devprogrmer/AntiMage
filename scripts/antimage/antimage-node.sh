@@ -2240,6 +2240,7 @@ update_command() {
 
     if is_binary_install; then
         colorized_echo blue "Updating AntiMage-node binary files"
+        refresh_xray_installer_script || { colorized_echo red "Failed to refresh Xray installer"; return 1; }
         service_rollback_dir=$(mktemp -d)
         if [ -x "$BINARY_NODE" ]; then
             service_rollback_binary="$service_rollback_dir/antimage-node.rollback"
@@ -2253,14 +2254,11 @@ update_command() {
         colorized_echo blue "Pulling node image $DOCKER_IMAGE"
     fi
     update_antimage_node "$node_version"
-    if is_binary_install; then
-        refresh_xray_installer_script || { colorized_echo red "Failed to refresh Xray installer"; return 1; }
-    fi
 
     colorized_echo blue "Restarting AntiMage-node services"
-    down_antimage_node
-    up_antimage_node
-    if ! is_antimage_node_up; then
+    # Keep command failures inside the rollback branch: with set -e an
+    # unsuccessful systemctl start otherwise exits before restoring files.
+    if ! down_antimage_node || ! up_antimage_node || ! is_antimage_node_up; then
         colorized_echo red "AntiMage-node update failed: service did not become active after restart"
         if is_binary_install && [ -n "$service_rollback_dir" ]; then
             colorized_echo yellow "Restoring previous AntiMage-node binary"

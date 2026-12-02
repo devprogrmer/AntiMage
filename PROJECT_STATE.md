@@ -1,5 +1,16 @@
 # Anti-Mage Network Intelligence project state
 
+Latest follow-up: actual node update dispatcher rollback guard fixed for
+both installer variants; set-e previously bypassed restore on start failure.
+Ten private-file scenarios pass; no actual service-manager coverage claimed.
+Prerequisite refresh now precedes binary replacement. Existing shell installer
+test remains locally blocked by missing jq, mandatory in CI. On pushed4f2f059b,
+all three DB engines46942634763 pass including100000-row concurrent UDP reads;
+native Xray passes with registry retries. Other workflows46942613149,
+46942620676,46942628012,46942641457 require final inspection. NEXT_ACTION:
+review/push current rollback batch and verify full new-head CI, then continue
+remaining actual staging/load/release criteria. Keep Draft; no Production.
+
 Latest verified pushed SHA:f94b92c487a9725567bacfd5eeffdcb167631031.
 WireGuard/browser isolation46939401750, all binary builds46939401759 and all
 three database engines46939401762/46939660694 passed. Current PR Build and Xray
