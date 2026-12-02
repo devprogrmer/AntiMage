@@ -256,6 +256,7 @@ jobs:
       - name: Run real combined native lifecycle and SQLite lost-ACK replay
         run: |
           set -euo pipefail
+          python3 scripts/ci/test-native-speed-transfer.py
           python3 scripts/ci/test-native-linux-guest.py
           sudo python3 scripts/ci/test-native-isolated-run.py
           nodeagent_test="$RUNNER_TEMP/antimage-nodeagent.test"
@@ -290,6 +291,8 @@ jobs:
             ${{ runner.temp }}/antimage-l2tp-failure/**
             ${{ runner.temp }}/antimage-pptp-failure/**
             ${{ runner.temp }}/antimage-guest-failure/**
+            !${{ runner.temp }}/**/*.key
+            !${{ runner.temp }}/**/*.pem
           if-no-files-found: ignore
           retention-days: 7
 

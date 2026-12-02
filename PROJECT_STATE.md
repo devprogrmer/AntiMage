@@ -1,5 +1,24 @@
 # Anti-Mage Network Intelligence project state
 
+Authoritative latest evidence: fb78e118 passes PR Build/race, Binary Build,
+SQLite/MySQL/MariaDB and Network Intelligence46904413671. Capture21/21 passes;
+actual sustained WireGuard history test passed41.27s, all three ON runs retained
+a measured UDP row with zero loss/capture/NIC drops, medianCPU81.269ms/~6s,
+RSS22.34–23.67MB. Unpaced throughput in same run -13.120%; not a zero-impact claim.
+Native46904413793 alone failed OpenVPN quota fixture: delivered22.8MB vs111.7MB
+remaining raw quota, usage181.7MB below268.4MB limit. Test never reached quota.
+Local producer fix uses paced8Mbps Python writes under unchanged12Mbps fixture
+link; every quota/deadline/overshoot/admission assertion stays unchanged. Three
+real loopback tests pass; actual OpenVPN CI execution pending. Production
+accounting and TC untouched. NEXT_ACTION: review/test/push fixture fix and verify
+all latest-head CI; continue remaining load/staging/release gates. Keep Draft.
+OpenVPN/quota tests passed with authorized loopback; restricted execution had
+false socket-denial failures, preserved as failed attempts. Compatible router
+patch7.18.7 passes all121 frontend tests, production build and actual browser.
+Runtime audit10→8 findings/high5→3; zero runtime critical. Baseline advisories
+remain; no major upgrades or clean-audit claim. CI evidence excludes fixture
+private keys/PEM files. No Production or Merge action performed.
+
 Newest continuation: e33e6a05's guest run 46900964034 failed in the existing
 100ms loopback TCP dial before the new history-load fixture ran; browser passed.
 Local test now waits for actual capture-ready after ring/bind and CI repeats it

@@ -426,7 +426,13 @@ PY
     local quota_watch_pid=$!
     PIDS+=("$quota_watch_pid")
     sleep .2
-    ip netns exec "$NS" sh -c 'dd if=/dev/zero bs=64K count=8192 2>/dev/null | nc -N -w 5 10.210.0.1 19092' >"$ROOT/openvpn-quota-sender.log" 2>&1 &
+    # Pace application writes below the encrypted 12mbit link, leaving room
+    # for tunnel control traffic. A five-second nc idle timeout could stop
+    # the producer before it supplied the remaining quota under backpressure.
+    # The 512MiB offer, quota/overshoot oracle and 3-minute worker are unchanged.
+    ip netns exec "$NS" env ANTIMAGE_NATIVE_SPEED_TEST_BYTES="$((512 * 1024 * 1024))" \
+      ANTIMAGE_NATIVE_SEND_MBPS=8 python3 "$SCRIPT_DIR/native-speed-transfer.py" send 10.210.0.1 19092 \
+      >"$ROOT/openvpn-quota-sender.log" 2>&1 &
     local quota_sender_pid=$!
     PIDS+=("$quota_sender_pid")
     wait "$quota_watch_pid"

@@ -2,6 +2,41 @@
 
 ## Current continuation — durable UDP history and alerts, 2026-12-02
 
+Latest runtime evidence on fb78e118: PR Build, Binary Build, all three database
+engines and Network Intelligence run 46904413671 passed. Logs confirm 21/21 real
+Linux capture iterations kept their 100ms deadlines; the new sustained history
+fixture passed in 41.27s, retaining one real UDP history row in each ON trial,
+zero echo/capture/NIC drops, median node CPU81.269ms over ~6s and RSS22.34–23.67MB.
+Its ~13.673Mbps is pacing-limited, not peak capacity. Separate unpaced OFF/ON
+469.239/407.675Mbps shows -13.120% throughput in that run; performance variability
+and remaining SQL/multi-user/TCP load gates are not waived.
+
+Only failed workflow on fb78e118 was Native Protocol E2E run46904413793,
+job143542531671: existing OpenVPN quota watch never reached exhaustion. Actual
+receiver bytes22,806,528 versus remaining raw quota111,690,364; final raw usage
+181,690,393 < limit268,435,456, with a ping-restart/reconnect during transfer.
+Thus this run cannot establish an enforcement failure at quota. Its unpaced
+dd→nc producer used a five-second idle timeout behind a shaped encrypted link.
+Local fixture correction reuses the bounded Python sender, pacing application
+writes at8Mbps beneath the unchanged12Mbps encrypted link, retaining the512MiB
+offer, three-minute watch, five-second stable disconnect, admission-denial and
+2MiB overshoot assertions. Three real loopback producer tests pass; actual
+OpenVPN revalidation remains mandatory. Failure diagnostics now record actual
+raw usage/limit and join the test worker. No production accounting/TC changed.
+Fixture-only private key/PEM files are now excluded from combined CI evidence.
+The OpenVPN/quota Go suite initially failed because restricted local execution
+denied loopback sockets; the identical authorized local suite passed in3.219s.
+Security review also pinned the compatible React Router patch7.18.7 (from7.18.1)
+and its resolved set-cookie-parser2.7.3. All121 frontend tests passed unchanged;
+production build and real full-stack browser validation passed. Runtime audit
+fell from10 findings (5high) to8 (3high), zero runtime critical findings; existing
+baseline advisories remain to triage. No forced major upgrade or clean-audit claim.
+NEXT SESSION CONTINUATION (authoritative): review/test/push this fixture batch;
+inspect the real combined OpenVPN lifecycle job and every latest-head workflow.
+Then continue outstanding SQL/TCP multi-user load, representative full Linux
+service/tunnel recovery, application/infrastructure and release acceptance.
+PR remains Draft; do not Merge while any gate remains unverified.
+
 Newest verified/code state: e33e6a05 contains the separate history-load fixture.
 Its guest job 143530090724 (run 46900964034) failed before reaching that fixture:
 existing TestCaptureLoopbackRealTCPUDP timed out on its 100ms TCP dial. Browser

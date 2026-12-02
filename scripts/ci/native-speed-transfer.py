@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import json
+import math
 import os
 import socket
 import sys
@@ -13,14 +14,22 @@ EXPECTED = int(os.environ.get("ANTIMAGE_NATIVE_SPEED_TEST_BYTES", str(4 * 1024 *
 CONFIGURED_MBPS = int(os.environ.get("ANTIMAGE_NATIVE_SPEED_TEST_LIMIT_MBPS", "8"))
 
 if MODE == "send":
+    pace_mbps = float(os.environ.get("ANTIMAGE_NATIVE_SEND_MBPS", "0"))
+    if not math.isfinite(pace_mbps) or pace_mbps < 0:
+        raise SystemExit("invalid fixture send rate")
     with socket.create_connection((ADDRESS, PORT), timeout=10) as conn:
         conn.settimeout(120)
         block = b"s" * 65536
         sent = 0
+        started = time.monotonic()
         while sent < EXPECTED:
             part = block[:min(len(block), EXPECTED - sent)]
             conn.sendall(part)
             sent += len(part)
+            if pace_mbps:
+                remaining = started + sent * 8 / (pace_mbps * 1_000_000) - time.monotonic()
+                if remaining > 0:
+                    time.sleep(remaining)
         conn.shutdown(socket.SHUT_WR)
 elif MODE == "receive":
     RESULT, DIRECTION = sys.argv[4:6]
