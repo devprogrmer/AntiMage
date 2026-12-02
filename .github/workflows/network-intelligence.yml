@@ -138,6 +138,7 @@ jobs:
           go test -race -c -o "$RUNNER_TEMP/nodeagent.test" ./internal/app/nodeagent
           go test -c -o "$RUNNER_TEMP/nodeagent-resource.test" ./internal/app/nodeagent
           go test -race -c -o "$RUNNER_TEMP/api.test" ./internal/app/api
+          go build -buildvcs=false -o "$RUNNER_TEMP/antimage-systemd-node" ./cmd/antimage_node
       - name: Real WireGuard reassignment in disposable Linux guest
         run: |
           sudo env RUNNER_TEMP="$RUNNER_TEMP" \
@@ -147,6 +148,7 @@ jobs:
             ANTIMAGE_NI_NODE_RESOURCE_TEST_BINARY="$RUNNER_TEMP/nodeagent-resource.test" \
             ANTIMAGE_NI_API_TEST_BINARY="$RUNNER_TEMP/api.test" \
             ANTIMAGE_NI_NODE_BINARY="$(command -v node)" \
+            ANTIMAGE_NI_SYSTEMD_NODE_BINARY="$RUNNER_TEMP/antimage-systemd-node" \
             bash scripts/ci/native-linux-guest.sh network-intelligence
       - name: Summarize collector CPU and allocation profiles
         if: always()

@@ -1,5 +1,34 @@
 # Anti-Mage Network Intelligence
 
+## NEXT SESSION CONTINUATION — actual systemd fixture, 2026-12-02
+
+Installer guard batch pushed as b9666ea1a4634c065596acebf81fb72f60322a65.
+Explicit workflows: PR Build46943837197, Native46943842957,
+Isolation46943848907, Database46943854309, Binary46943860445; inspect each on
+that exact SHA. Previous4f2f059b database matrix and isolated WireGuard/browser
+passed; source hashes are not interchangeable with final-head evidence.
+
+Independent staging addition: TestNetworkIntelligenceSystemdNodeFlagRecovery
+runs the actual separately built cmd/antimage_node binary in unique transient
+systemd units inside the marked disposable guest. It requires root, systemd
+PID1, the explicit marker and opt-in binary; refuses existing unit names;
+uses private temporary certificate/data paths and loopback mTLS only. It tests
+on/off/on flags across three actual service starts/stops, authenticated Hello,
+valid empty telemetry versus disabled absence, real service MainPID, stopped
+RPC rejection and transient-unit collection. No permanent unit, enablement,
+host link changes or VPN rules. Node.js is packaged separately for the browser;
+the agent gets a distinct antimage-node artifact/environment variable.
+Linux amd64 test cross-build and guest shell syntax pass. Actual execution is
+mandatory before accepting this new test; this does not prove live tunnel
+forwarding continuity or whole-system rollback under load.
+
+NEXT_ACTION: review/push the systemd fixture and run the actual Isolation
+workflow on its SHA; diagnose any genuine systemd/agent readiness failure
+without replacing services with mocks. Inspect all b9666ea1 workflows in parallel,
+including native quota/race and actual installer ten-case check. Then complete
+remaining combined SQL/TCP multi-user forwarding/load, full tunnel recovery,
+application/infrastructure and release acceptance. Keep PR Draft/no Production.
+
 ## NEXT SESSION CONTINUATION — update rollback guard, 2026-12-02
 
 Head4f2f059ba3b2f126104575c3c400c998aeb512d6 was pushed. Explicit final-head

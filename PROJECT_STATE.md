@@ -1,5 +1,14 @@
 # Anti-Mage Network Intelligence project state
 
+Newest local staging fixture runs the actual agent under unique transient
+systemd units in the explicitly marked Linux guest, with loopback mTLS and
+on/off/on service restarts. Linux cross-build/shell syntax pass; actual runtime
+is pending. Distinct Node.js/browser and Go-agent binaries prevent ambiguity.
+No live WireGuard continuity/system rollback claim from this fixture alone.
+Pushed b9666ea1 workflows46943837197/46943842957/46943848907/46943854309/
+46943860445 need inspection. NEXT_ACTION: review/push and run actual systemd
+fixture; continue remaining load/staging/release gates. PR remains Draft.
+
 Latest follow-up: actual node update dispatcher rollback guard fixed for
 both installer variants; set-e previously bypassed restore on start failure.
 Ten private-file scenarios pass; no actual service-manager coverage claimed.

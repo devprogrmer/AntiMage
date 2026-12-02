@@ -100,6 +100,8 @@ if [ "$mode" = network-intelligence ]; then
     : "${ANTIMAGE_NI_NODE_BINARY:?}"
     install -m 0755 "$ANTIMAGE_NI_API_TEST_BINARY" "$root/package/bin/api.test"
     install -m 0755 "$ANTIMAGE_NI_NODE_BINARY" "$root/package/bin/node"
+    : "${ANTIMAGE_NI_SYSTEMD_NODE_BINARY:?}"
+    install -m 0755 "$ANTIMAGE_NI_SYSTEMD_NODE_BINARY" "$root/package/bin/antimage-node"
     mkdir -p "$root/package/dashboard/node_modules/@playwright" "$root/package/dashboard/e2e"
     cp -a dashboard/build "$root/package/dashboard/"
     cp -a dashboard/e2e/network-intelligence-live.mjs "$root/package/dashboard/e2e/"
@@ -129,6 +131,7 @@ if [ "$1" = network-intelligence ]; then
     export ANTIMAGE_NI_BROWSER_PANEL_TEST="$PWD/bin/api.test"
     export ANTIMAGE_NI_BROWSER_DASHBOARD="$PWD/dashboard"
     export ANTIMAGE_DISPOSABLE_GUEST=1
+    export ANTIMAGE_NI_SYSTEMD_NODE="$PWD/bin/antimage-node"
     node dashboard/node_modules/playwright/cli.js install --with-deps chromium
   fi
   bin/networkintelligence.test -test.run '^TestCaptureLoopbackRealTCPUDP$' -test.count=20 -test.v
