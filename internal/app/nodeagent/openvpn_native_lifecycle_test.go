@@ -104,6 +104,7 @@ func TestOpenVPNNativeAccountingStage(t *testing.T) {
 				s.runLocalAccountingWorker(ctx, "openvpn", 100*time.Millisecond, time.Second,
 					s.checkpointOpenVPNOffline, s.quotaCheckOpenVPNOffline)
 			}()
+			defer func() { cancel(); <-workerDone }()
 			deadline := time.Now().Add(3 * time.Minute)
 			disconnected := false
 			stableEmptySince := time.Time{}
@@ -136,7 +137,11 @@ func TestOpenVPNNativeAccountingStage(t *testing.T) {
 				time.Sleep(100 * time.Millisecond)
 			}
 			if !disconnected || stableEmptySince.IsZero() || time.Since(stableEmptySince) < 5*time.Second {
-				t.Fatalf("native OpenVPN quota did not keep the client disconnected after reconnect attempts")
+				cancel()
+				<-workerDone
+				_, accountingErr := s.collectOpenVPNUserUsage(context.Background(), nil)
+				used := s.openVPNUsageBaseline[offlineAccountingTotalKey(7, "native")]
+				t.Fatalf("native OpenVPN quota did not keep the client disconnected after reconnect attempts: used=%d limit=%d disconnected=%t stable_empty_since=%v accounting_error=%v", used, limit, disconnected, stableEmptySince, accountingErr)
 			}
 			cancel()
 			<-workerDone
@@ -145,7 +150,7 @@ func TestOpenVPNNativeAccountingStage(t *testing.T) {
 			}
 			used := s.openVPNUsageBaseline[offlineAccountingTotalKey(7, "native")]
 			if used < uint64(limit) || used-uint64(limit) > 2<<20 {
-				t.Fatalf("native 50 MiB OpenVPN quota overshoot outside 2 MiB bound: used=%d limit=%d baseline=%#v", used, limit, s.openVPNUsageBaseline)
+				t.Fatalf("native OpenVPN quota overshoot outside 2 MiB bound: used=%d limit=%d baseline=%#v", used, limit, s.openVPNUsageBaseline)
 			}
 			t.Logf("production OpenVPN quota worker stopped native/reconnected sessions at raw=%d bytes, limit=%d, overshoot=%d bytes", used, limit, used-uint64(limit))
 			return

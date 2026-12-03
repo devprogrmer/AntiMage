@@ -1,12 +1,25 @@
 name: PR Build
 
 on:
+  workflow_dispatch:
   pull_request:
     branches:
       - '**'
 
 jobs:
+  installer-contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - name: Verify installer dispatch and real file rollback
+        run: |
+          bash scripts/antimage/test-node-installer.sh
+          python3 scripts/ci/test-panel-cli-availability.py
+          python3 scripts/ci/test-node-update-rollback.py
+
   build:
+    needs: installer-contracts
     runs-on: ubuntu-latest
     env:
       DASH_DIR: ./dashboard
@@ -50,7 +63,8 @@ jobs:
           XRAY_DIR="${RUNNER_TEMP}/antimage-xray-e2e-26.10.31"
           XRAY_IMAGE="ghcr.io/xtls/xray-core@sha256:db94b52238af7311f30044a1ef64e77b0edf285a302c276a7f4d7b368e6a17ab"
           mkdir -p "${XRAY_DIR}"
-          docker pull --platform linux/amd64 "${XRAY_IMAGE}"
+          python3 scripts/ci/test-pull-pinned-image.py
+          bash scripts/ci/pull-pinned-image.sh "${XRAY_IMAGE}" linux/amd64
           XRAY_CONTAINER="$(docker create --platform linux/amd64 "${XRAY_IMAGE}")"
           trap 'docker rm -f "${XRAY_CONTAINER}" >/dev/null 2>&1 || true' EXIT
           docker cp "${XRAY_CONTAINER}:/usr/local/bin/xray" "${XRAY_DIR}/xray"
@@ -71,11 +85,6 @@ jobs:
         shell: pwsh
         run: ./scripts/verify_release_names.ps1
 
-      - name: Verify node installer provisioning
-        run: |
-          bash scripts/antimage/test-node-installer.sh
-          python3 scripts/ci/test-panel-cli-availability.py
-
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v4
 
@@ -89,8 +98,8 @@ jobs:
           platforms: linux/amd64
           push: false
           tags: |
-            devprogrmer/antimage:pr-${{ github.event.pull_request.number }}
-            ghcr.io/devprogrmer/antimage:pr-${{ github.event.pull_request.number }}
+            devprogrmer/antimage:pr-${{ github.event.pull_request.number || github.run_id }}
+            ghcr.io/devprogrmer/antimage:pr-${{ github.event.pull_request.number || github.run_id }}
 
       - name: Build Docker node image (local only)
         uses: docker/build-push-action@v6
@@ -100,5 +109,5 @@ jobs:
           platforms: linux/amd64
           push: false
           tags: |
-            devprogrmer/antimage-node:pr-${{ github.event.pull_request.number }}
-            ghcr.io/devprogrmer/antimage-node:pr-${{ github.event.pull_request.number }}
+            devprogrmer/antimage-node:pr-${{ github.event.pull_request.number || github.run_id }}
+            ghcr.io/devprogrmer/antimage-node:pr-${{ github.event.pull_request.number || github.run_id }}

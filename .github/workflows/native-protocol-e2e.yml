@@ -93,7 +93,8 @@ jobs:
           dir="$RUNNER_TEMP/xray-26.10.31"
           image='ghcr.io/xtls/xray-core@sha256:db94b52238af7311f30044a1ef64e77b0edf285a302c276a7f4d7b368e6a17ab'
           mkdir -p "$dir"
-          docker pull --platform linux/amd64 "$image"
+          python3 scripts/ci/test-pull-pinned-image.py
+          bash scripts/ci/pull-pinned-image.sh "$image" linux/amd64
           container="$(docker create --platform linux/amd64 "$image")"
           trap 'docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
           docker cp "$container:/usr/local/bin/xray" "$dir/xray"
@@ -256,6 +257,7 @@ jobs:
       - name: Run real combined native lifecycle and SQLite lost-ACK replay
         run: |
           set -euo pipefail
+          python3 scripts/ci/test-native-speed-transfer.py
           python3 scripts/ci/test-native-linux-guest.py
           sudo python3 scripts/ci/test-native-isolated-run.py
           nodeagent_test="$RUNNER_TEMP/antimage-nodeagent.test"
@@ -290,6 +292,8 @@ jobs:
             ${{ runner.temp }}/antimage-l2tp-failure/**
             ${{ runner.temp }}/antimage-pptp-failure/**
             ${{ runner.temp }}/antimage-guest-failure/**
+            !${{ runner.temp }}/**/*.key
+            !${{ runner.temp }}/**/*.pem
           if-no-files-found: ignore
           retention-days: 7
 
