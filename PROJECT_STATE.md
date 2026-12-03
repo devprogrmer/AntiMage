@@ -1,5 +1,19 @@
 # Anti-Mage Network Intelligence project state
 
+a6023649 pushed; actual automatic isolation46996628171 and three-engine DB
+46996628167/46996623511 pass. New account browser20.42s and actual old-binary
+compatibility9.49s confirmed in downloaded logs. Remaining workflows
+46996628116/46996628069/46996628146 need inspection. Local per-core CPU interval
+sampler/UI added with no new worker or packet operation:128-core cap, proper
+tick deltas, no guest double counting, N/A on invalid intervals, no raw tick
+rates and no cached future samples. Local node suite26.138s, TS/lint,10 browser
+cases26.2s, Linux cross-build and source review pass. Actual Linux procfs test
+still pending CI. Final production build succeeds and compiled helper plus both
+locale hashes match source. An older in-flight build was rejected/rebuilt when
+its fallback help differed. NEXT_ACTION after CPU batch is committed/pushed:
+inspect actual new-head CI and continue remaining gates.
+No Ready/Merge/Production claim; latest roadmap entry is authoritative.
+
 28206142 five explicit workflows pass; additional automatic PR Build46948681043
 is still running, so the complete check rollup is not declared green. Panel artifact download
 timed out (build hash only); node artifact download/hash verified. No Merge or

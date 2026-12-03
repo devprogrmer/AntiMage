@@ -65,6 +65,8 @@ export type NetworkSnapshot = {
 	infrastructure?: {
 		sampled_at: string;
 		interval_seconds: number;
+		cpu_cores?: { core: number; execution_percent: number; steal_percent: number; softirq_percent: number; iowait_percent: number }[];
+		cpu_cores_truncated?: boolean;
 		interfaces: { name: string; mtu: number; oper_state?: string }[];
 		counter_rates_per_second?: Record<string, number>;
 	};

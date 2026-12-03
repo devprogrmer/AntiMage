@@ -1,5 +1,24 @@
 import { expect, test, type Page } from "@playwright/test";
 
+test("per-core CPU keeps execution, steal, SoftIRQ and wait separate", async ({ page }) => {
+	await setup(page);
+	let interval = 2;
+	await page.route("**/api/network-intelligence/node?**", route => route.fulfill({ json: {
+		available:true, flows:[], infrastructure:{sampled_at:new Date().toISOString(),interval_seconds:interval,interfaces:[],cpu_cores:[{core:0,execution_percent:35,steal_percent:10,softirq_percent:2,iowait_percent:5},{core:1,execution_percent:101,steal_percent:null,softirq_percent:0,iowait_percent:0}]},
+	} }));
+	await page.goto("/dashboard/network-intelligence/");
+	await page.getByLabel("Node",{exact:true}).selectOption("7");
+	const region=page.getByRole("region",{name:"Logical CPU interval measurements",exact:true});
+	const table=region.getByRole("table");
+	for(const value of ["35.00%","10.00%","2.00%","5.00%"]) await expect(table.getByRole("cell",{name:value,exact:true})).toBeVisible();
+	await expect(table.getByRole("cell",{name:"N/A",exact:true})).toHaveCount(2);
+	interval=0;
+	await page.getByLabel("Node",{exact:true}).selectOption("");
+	await page.getByLabel("Node",{exact:true}).selectOption("7");
+	await expect(region.getByRole("table")).toHaveCount(0);
+	await expect(region.getByText("N/A",{exact:true})).toBeVisible();
+});
+
 test("UDP evidence distinguishes transaction RTT, server query and unknown traffic", async ({ page }) => {
 	await setup(page);
 	const empty = { samples: 0, mean_ms: null, p95_ms: null, jitter_ms: null };

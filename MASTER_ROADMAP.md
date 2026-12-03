@@ -1,5 +1,45 @@
 # Anti-Mage Network Intelligence
 
+## NEXT SESSION CONTINUATION — per-core CPU intervals, 2026-12-03
+
+Account-scope batch pushed as a6023649eff3371f149b1a9f4d6d21856eff19cb.
+Both automatic DB runs46996628167/46996623511 pass all three engines. Isolation
+46996628171 succeeds on both jobs. Its actual browser log confirms new account
+selection20.42s and actual pinned old-node additive-field/version rollback9.49s;
+panel binary rollback6.30s, browser recovery20.90s, backup/flags8.10s. No skip
+or mock substitution. Evidence: artifacts/ni-user-scope-browser-linux.log.
+Inspect still-running PR Build46996628116, Native46996628069 and Binary46996628146.
+GitHub connector log tool returned Unknown tool; direct authenticated job-log
+download succeeded. No Production access or merge.
+
+Independent Stage6 improvement now local: per-core execution, Steal, SoftIRQ
+and approximate kernel I/O-wait percentages reuse the existing infrastructure
+sampler. Optional bounded procfs input,128-core cap, no new worker/packet work.
+First/reset/missing/overflow/unchanged/backward/>60s intervals are unavailable;
+private CPU ticks are excluded from network event rates. Backwards Sample no
+longer returns cached future evidence. Guest time is not double counted.
+Panel shows explicit interval, N/A, bounded rows and no CPU-caused-lag claim.
+See docs/network-intelligence-cpu-intervals.md. No database or protocol change.
+
+Full local node suite26.138s, TS/lint,10 existing/new page E2E cases26.2s and Linux
+cross-build pass. Final production build also passes,2250 modules. Compiled JS
+and both en/fa locale files were compared to the final source. An earlier build
+had started before the final accounting-help update and was rejected by the
+artifact-content check; it was rebuilt, not accepted as current. Source review
+found no actionable issue; actual procfs guest
+test and current-source resource comparison are not yet executed and are not
+counted passed. Initial in-development build reported missing CPU definitions;
+completed source compiles and local tests pass.
+
+NEXT_ACTION after committing/pushing the validated CPU batch: inspect automatic
+new-head CI, especially actual procfs CPU interval test in the
+marked2-vCPU/2-GiB VM, real forwarding benchmark, user scope/old-node compatibility,
+database and installer/Native tests. Do not duplicate passing local work or
+declare all stages complete from these subsets. Continue combined SQL/TCP
+multi-user forwarding load, representative full tunnel/system recovery,
+application/infrastructure and release/runbook acceptance. Keep PR147 Draft;
+no Merge before actual acceptance and no Production operations. Preserve outbox.
+
 ## NEXT SESSION CONTINUATION — account flow selection, 2026-12-02
 
 All five explicit workflows on pushed28206142 are now successful: PR Build46946877148,

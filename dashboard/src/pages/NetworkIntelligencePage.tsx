@@ -25,6 +25,7 @@ import useGetUser from "hooks/useGetUser";
 import NetworkQualityHistory from "components/NetworkQualityHistory";
 import NetworkEvidenceAlerts from "components/NetworkEvidenceAlerts";
 import NetworkOptimizationPanel from "components/NetworkOptimizationPanel";
+import NetworkCPUIntervals from "components/NetworkCPUIntervals";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AdminRole } from "types/Admin";
@@ -470,6 +471,7 @@ export default function NetworkIntelligencePage() {
 			)}
 			{snapshot?.infrastructure && (
 				<Stack spacing={3}>
+					<NetworkCPUIntervals infrastructure={snapshot.infrastructure} />
 					<Heading size="md">
 						{label("infrastructure", "Node network interfaces")}
 					</Heading>

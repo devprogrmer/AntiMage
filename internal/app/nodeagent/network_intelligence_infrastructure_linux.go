@@ -85,6 +85,17 @@ func readNetworkInfrastructure() (map[string]uint64, []networkInterfaceInfrastru
 			result[name] = value
 		}
 	}
+	// Optional CPU evidence must not suppress independent network counters if
+	// procfs hides or cannot provide valid CPU observations.
+	if file, err := os.Open("/proc/stat"); err == nil {
+		values, parseErr := parseNetworkCPUTicks(io.LimitReader(file, 1<<20))
+		file.Close()
+		if parseErr == nil {
+			for name, value := range values {
+				result[name] = value
+			}
+		}
+	}
 	entries, err := os.ReadDir("/sys/class/net")
 	if err != nil {
 		return nil, nil, err
@@ -109,6 +120,35 @@ func readNetworkInfrastructure() (map[string]uint64, []networkInterfaceInfrastru
 		}
 	}
 	return result, interfaces, nil
+}
+
+func parseNetworkCPUTicks(reader io.Reader) (map[string]uint64, error) {
+	scanner := bufio.NewScanner(reader)
+	result := make(map[string]uint64)
+	seen := make(map[string]bool)
+	for scanner.Scan() {
+		fields := strings.Fields(scanner.Text())
+		if len(fields) == 0 || fields[0] == "cpu" || !strings.HasPrefix(fields[0], "cpu") {
+			continue
+		}
+		id, err := strconv.ParseUint(strings.TrimPrefix(fields[0], "cpu"), 10, 16)
+		if err != nil || fields[0] != "cpu"+strconv.FormatUint(id, 10) || len(fields) < 9 || seen[fields[0]] {
+			return nil, errors.New("invalid CPU tick row")
+		}
+		if len(seen) == networkCPULimit {
+			result["cpu_ticks.truncated"] = 1
+			continue
+		}
+		seen[fields[0]] = true
+		for i, name := range networkCPUTickFields {
+			value, err := strconv.ParseUint(fields[i+1], 10, 64)
+			if err != nil {
+				return nil, errors.New("invalid CPU tick counter")
+			}
+			result["cpu_ticks."+fields[0]+"."+name] = value
+		}
+	}
+	return result, scanner.Err()
 }
 
 func readInfrastructureCounter(path string) (uint64, error) {
