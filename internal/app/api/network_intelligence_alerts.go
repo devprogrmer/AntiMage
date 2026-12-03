@@ -24,6 +24,7 @@ func networkSnapshotAlerts(raw json.RawMessage, nodeID int64, now time.Time) (js
 			At       time.Time          `json:"sampled_at"`
 			Interval float64            `json:"interval_seconds"`
 			Rates    map[string]float64 `json:"counter_rates_per_second"`
+			CPUs     []ni.CPUInterval   `json:"cpu_cores"`
 		} `json:"infrastructure"`
 		Flows []struct {
 			UserID   int64              `json:"user_id"`
@@ -60,6 +61,7 @@ func networkSnapshotAlerts(raw json.RawMessage, nodeID int64, now time.Time) (js
 	fresh := func(at time.Time) bool { return !at.IsZero() && !at.After(now) && now.Sub(at) < time.Minute }
 	if infra := snapshot.Infrastructure; infra != nil {
 		add(0, infra.At, ni.DiagnoseInfrastructure(infra.At, now, infra.Interval, infra.Rates))
+		add(0, infra.At, ni.DiagnoseCPU(infra.At, now, infra.Interval, infra.CPUs))
 	}
 	for _, flow := range snapshot.Flows {
 		if flow.UserID <= 0 || !fresh(flow.At) {

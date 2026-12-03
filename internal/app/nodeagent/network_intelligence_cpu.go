@@ -4,6 +4,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	ni "github.com/antimage/antimage/internal/app/networkintelligence"
 )
 
 const networkCPULimit = 128
@@ -11,13 +13,7 @@ const networkCPULimit = 128
 // Linux guest/guest_nice are already included in user/nice, so exclude them.
 var networkCPUTickFields = [...]string{"user", "nice", "system", "idle", "iowait", "irq", "softirq", "steal"}
 
-type networkCPUInfrastructure struct {
-	Core             int     `json:"core"`
-	ExecutionPercent float64 `json:"execution_percent"`
-	StealPercent     float64 `json:"steal_percent"`
-	SoftIRQPercent   float64 `json:"softirq_percent"`
-	IOWaitPercent    float64 `json:"iowait_percent"`
-}
+type networkCPUInfrastructure = ni.CPUInterval
 
 func isNetworkCPUTick(name string) bool { return strings.HasPrefix(name, "cpu_ticks.") }
 

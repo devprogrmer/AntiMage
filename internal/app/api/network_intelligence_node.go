@@ -50,6 +50,7 @@ func (s *Server) handleNetworkIntelligenceNode(w http.ResponseWriter, r *http.Re
 				SampledAt time.Time          `json:"sampled_at"`
 				Interval  float64            `json:"interval_seconds"`
 				Rates     map[string]float64 `json:"counter_rates_per_second"`
+				CPUs      []ni.CPUInterval   `json:"cpu_cores"`
 			} `json:"infrastructure"`
 			Flows []struct {
 				UserID      int64              `json:"user_id"`
@@ -71,6 +72,7 @@ func (s *Server) handleNetworkIntelligenceNode(w http.ResponseWriter, r *http.Re
 		nodeFindings := ni.Diagnose(ni.DiagnosticInput{ObservedAt: telemetry.ObservedAt}, now)
 		if infra := telemetry.Infrastructure; infra != nil {
 			nodeFindings = append(nodeFindings, ni.DiagnoseInfrastructure(infra.SampledAt, now, infra.Interval, infra.Rates)...)
+			nodeFindings = append(nodeFindings, ni.DiagnoseCPU(infra.SampledAt, now, infra.Interval, infra.CPUs)...)
 		}
 		if len(nodeFindings) != 0 {
 			results = append(results, map[string]any{"scope": "node", "findings": nodeFindings})

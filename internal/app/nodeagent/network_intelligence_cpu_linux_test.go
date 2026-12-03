@@ -3,13 +3,81 @@
 package nodeagent
 
 import (
+	"bufio"
+	"context"
+	"encoding/json"
 	"fmt"
 	"math"
 	"os"
+	"os/exec"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	ni "github.com/antimage/antimage/internal/app/networkintelligence"
+	"golang.org/x/sys/unix"
 )
+
+func TestNetworkInfrastructureCPUActualPressureDiagnostic(t *testing.T) {
+	if _, err := os.Stat("/run/antimage-disposable-network-lab"); err != nil {
+		t.Skip("CPU pressure is permitted only in the marked disposable guest")
+	}
+	var allowed unix.CPUSet
+	if err := unix.SchedGetaffinity(0, &allowed); err != nil {
+		t.Fatal(err)
+	}
+	core := -1
+	for i := 0; i < 128; i++ {
+		if allowed.IsSet(i) {
+			core = i
+			break
+		}
+	}
+	if core < 0 {
+		t.Fatal("no bounded CPU available for isolated pressure fixture")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 7*time.Second)
+	defer cancel()
+	// This child has no descendants, network activity or file writes. Its
+	// only CPU loop is killed and joined before the disposable fixture exits.
+	child := exec.CommandContext(ctx, "taskset", "-c", strconv.Itoa(core), "sh", "-c", "printf 'ready\\n'; while :; do :; done")
+	output, err := child.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = child.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = child.Process.Kill(); _ = child.Wait() }()
+	line, err := bufio.NewReader(output).ReadString('\n')
+	if err != nil || line != "ready\n" {
+		t.Fatal("CPU child did not become ready", line, err)
+	}
+	server := New(Config{DataDir: t.TempDir(), NetworkIntelligenceEnabled: true})
+	defer server.stopNetworkIntelligence()
+	if _, err = server.networkIntelligenceInfrastructure.Sample(time.Now().UTC()); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(1100 * time.Millisecond)
+	// Consume the production node publication, not a separately constructed
+	// diagnostic input. This also verifies the unchanged CPU wire contract.
+	var publication struct {
+		Infrastructure networkInfrastructure `json:"infrastructure"`
+	}
+	if err := json.Unmarshal([]byte(server.networkIntelligenceSnapshot()), &publication); err != nil {
+		t.Fatal(err)
+	}
+	sample := publication.Infrastructure
+	findings := ni.DiagnoseCPU(sample.SampledAt, sample.SampledAt, sample.IntervalSeconds, sample.CPUs)
+	for _, f := range findings {
+		if f.Code == "node_high_cpu_execution" && strings.Contains(f.Evidence, fmt.Sprintf("Core %d ", core)) && f.Confidence == "observed" && strings.Contains(f.Recommendation, "not proof") {
+			t.Logf("actual pinned-core pressure: %s; %s", f.Evidence, f.Recommendation)
+			return
+		}
+	}
+	t.Fatalf("no measured high-CPU evidence from pinned child: cores=%+v findings=%+v", sample.CPUs, findings)
+}
 
 func TestNetworkInfrastructureCPUParserBoundsAndGuestAccounting(t *testing.T) {
 	raw := "cpu 100 0 0 0 0 0 0 0 90 0\ncpu0 100 2 3 4 5 6 7 8 90 1\nctxt 25\n"

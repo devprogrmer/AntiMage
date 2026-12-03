@@ -73,3 +73,33 @@ func TestNetworkEvidenceAlertsDeduplicateAndRejectNull(t *testing.T) {
 		t.Fatal("null node snapshot accepted")
 	}
 }
+
+func TestNetworkCPUAlertsReuseMeasuredIntervalWithoutUser(t *testing.T) {
+	now := time.Now().UTC()
+	for _, age := range []time.Duration{0, time.Minute} {
+		raw := json.RawMessage(fmt.Sprintf(`{"opaque_counter":9007199254740993,"infrastructure":{"sampled_at":%q,"interval_seconds":5,"cpu_cores":[{"core":1,"execution_percent":90,"steal_percent":10,"softirq_percent":30,"iowait_percent":0}]},"flows":[]}`, now.Add(-age).Format(time.RFC3339Nano)))
+		out, err := networkSnapshotAlerts(raw, 7, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got struct {
+			Alerts  []networkEvidenceAlert `json:"alerts"`
+			Counter json.Number            `json:"opaque_counter"`
+		}
+		if err = json.Unmarshal(out, &got); err != nil {
+			t.Fatal(err)
+		}
+		expected := 3
+		if age != 0 {
+			expected = 0
+		}
+		if len(got.Alerts) != expected || got.Counter.String() != "9007199254740993" {
+			t.Fatalf("invalid CPU alert evidence: %s", out)
+		}
+		for _, alert := range got.Alerts {
+			if alert.UserID != 0 || alert.NodeID != 7 || !alert.ObservedAt.Equal(now) || alert.Finding.Confidence != "observed" {
+				t.Fatal(alert)
+			}
+		}
+	}
+}

@@ -1,5 +1,30 @@
 # Anti-Mage Network Intelligence
 
+## NEXT SESSION CONTINUATION — measured CPU diagnostics, 2026-12-03
+
+Security batch pushed6b1d2479f1f6f2ce47c02ba559f87603a93553a3. DB47068715026
+and Binary47068715006 pass. PR Build47068715061 failed during npm ci on registry
+yargs EIDLETIMEOUT; backend tests were not run in that attempt. Exact log:
+artifacts/ni-security-pr-build-failure.log. Failed job rerun requested, same
+assertions and source. Native47068715095 and Isolation47068714997 were running.
+Do not describe the initial failed PR Build as green or a backend regression.
+
+New CPU diagnostics joins existing actual per-core telemetry to manual and
+bounded automatic node findings. Shared JSON-compatible type, max128cores,
+finite/consistent percentages, strict<60s evidence, advisory thresholds only;
+never labels CPU as the proven cause of lag. No worker, network change or RPC.
+Full local NI/API/node suites2.771/26.260/28.129s pass; independent source review
+clean. Linux test binary compiles. See cpu-diagnostic-plan doc for thresholds.
+
+New real-pressure test only runs in marked disposable guest: bounded7s pinned
+shell child killed/joined; production node JSON after1.1s must carry real CPU
+pressure with correct observed/not-proof evidence. Actual execution is PENDING
+until CI; do not mark this criterion Complete from compilation/unit tests.
+NEXT_ACTION: push this reviewed CPU batch for actual guest execution; inspect
+Isolation TestNetworkInfrastructureCPUActualPressureDiagnostic result and fix
+any actual failure without weakening thresholds or assertions. Continue combined
+SQL/TCP multi-user forwarding/load, full tunnel recovery and release acceptance
+while CI runs. Keep Draft; no all-Complete/Ready/Merge/Production claim.
 ## NEXT SESSION CONTINUATION — verified TCP path and dependency audit, 2026-12-03
 
 Pushed df8e3547db69d3cc8ae536337c648663aff75add has fully green check rollup.
