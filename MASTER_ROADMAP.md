@@ -1,5 +1,38 @@
 # Anti-Mage Network Intelligence
 
+## NEXT SESSION CONTINUATION — idle ACK freshness, 2026-12-03
+
+Per-core CPU batch pushed as d5752d734ff8b0570d407a10d032d97a95a3768d.
+Automatic Isolation47000948722 succeeds on both jobs. Its log proves actual
+procfs CPU interval test ran (not skipped):2 cores,1.101447s window, test1.10s;
+parser bounds/guest-accounting test also passes. Evidence: artifacts/ni-cpu-linux-ci.log.
+Inspect PR Build47000948415, Native47000948314, Binary47000948700 and both
+DB runs47000948726/47000941197 before final source-specific acceptance.
+
+Independent Stage3 audit found and reproduced stale live ACK timing: quality
+summaries update only on packets, while a flow may remain observable after the
+last ACK expires. Actual node snapshot test failed with61s-old40ms RTT on a
+flow last active30s ago. Publication now expires each leg independently using
+its real ACK timestamp, not activity time; missing/zero/future/>=60s samples
+become unavailable. Fresh legs, immutable retained state and observed counters
+are preserved. No new worker, configuration, migration or packet operation.
+See docs/network-intelligence-tcp-freshness.md.
+
+Focused regression and full local node/controller/API suites pass
+28.757/47.033/28.203s. Independent source review found no actionable issue.
+This guard does not recompute the full distribution at polling time; it rejects
+wholly stale summaries. Full UI presentation of min/max/P50/P99 and timing
+timestamps is still an explicit next Stage3/8 task, not declared implemented.
+
+NEXT_ACTION after this TTL batch is committed/pushed: inspect the actual PR
+head/all automatic CI, especially real Linux TCP/capture, race and browser
+recovery; verify no genuine failure. Do not repeat the successful CPU procfs or
+account-scope fixtures as new work. Continue latency distribution/timestamp UI,
+combined SQL/TCP multi-user forwarding/load, full tunnel/system recovery,
+remaining application/infrastructure/diagnostics and release/runbook acceptance.
+Keep PR147 Draft; all16 stages are not yet acceptance-complete. No Merge or
+Production operations. Preserve unrelated native-session-outbox and artifacts.
+
 ## NEXT SESSION CONTINUATION — per-core CPU intervals, 2026-12-03
 
 Account-scope batch pushed as a6023649eff3371f149b1a9f4d6d21856eff19cb.

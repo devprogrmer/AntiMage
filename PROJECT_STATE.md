@@ -1,5 +1,16 @@
 # Anti-Mage Network Intelligence project state
 
+d5752d73 CPU source: Isolation47000948722 succeeds, actual procfs test2 cores/
+1.101447s passes1.10s (not skipped), parser test passes. Other source workflows
+47000948415/47000948314/47000948700/47000948726/47000941197 require inspection.
+New local idle-ACK fix reproduces expired61s40ms timing in actual node snapshot,
+then clears timing per leg while preserving counters/source/history. Full
+node/controller/API regressions pass28.757/47.033/28.203s; source review clean.
+NEXT_ACTION after this batch is committed/pushed: validate actual new-head CI,
+then complete timing percentile/timestamp UI and remaining load/staging/
+application/infrastructure/diagnostic/release gates. Keep Draft; no Merge or
+Production claim. Latest roadmap entry is authoritative.
+
 a6023649 pushed; actual automatic isolation46996628171 and three-engine DB
 46996628167/46996623511 pass. New account browser20.42s and actual old-binary
 compatibility9.49s confirmed in downloaded logs. Remaining workflows

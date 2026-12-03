@@ -157,6 +157,7 @@ func (s *Server) networkIntelligenceSnapshotForUser(userID int64) string {
 	rows := make([]map[string]any, 0, len(flows))
 	epoch := s.networkIntelligenceTracker.Epoch()
 	for _, flow := range flows {
+		flow.TCPQuality = liveNetworkTCPQuality(flow.TCPQuality, now)
 		udp := flow.UDPQuality
 		if udp != nil && (udp.ObservedAt.IsZero() || udp.ObservedAt.After(now) || now.Sub(udp.ObservedAt) >= time.Minute) {
 			udp = nil
