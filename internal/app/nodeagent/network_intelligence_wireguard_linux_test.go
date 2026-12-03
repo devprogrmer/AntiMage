@@ -175,14 +175,16 @@ func TestNetworkIntelligenceRealWireGuardPublication(t *testing.T) {
 				if flow.Binding.UserID != int64(40+generation) || flow.Binding.NodeID != 7 || flow.Binding.Generation != generation {
 					t.Fatal("flow attributed to wrong peer generation")
 				}
-				foundTCP = foundTCP || flow.Tuple.Protocol == "tcp"
+				// Capture and publication are asynchronous: wait for actual ACKs,
+				// not merely the first SYN that creates the tracked TCP flow.
+				foundTCP = foundTCP || (flow.Tuple.Protocol == "tcp" && flow.TCPQuality != nil && flow.TCPQuality.UploadACK.Samples > 0 && flow.TCPQuality.DownloadACK.Samples > 0)
 				foundUDP = foundUDP || flow.Tuple.Protocol == "udp"
 			}
 			if foundTCP && foundUDP {
 				break
 			}
 			if time.Now().After(deadline) {
-				t.Fatal("missing real encrypted TCP or UDP flow")
+				t.Fatal("missing real encrypted TCP ACK measurements or UDP flow")
 			}
 			time.Sleep(10 * time.Millisecond)
 		}
@@ -195,9 +197,10 @@ func TestNetworkIntelligenceRealWireGuardPublication(t *testing.T) {
 		}
 		var snapshot struct {
 			Flows []struct {
-				UserID   int64  `json:"user_id"`
-				NodeID   int64  `json:"node_id"`
-				Protocol string `json:"protocol"`
+				UserID   int64              `json:"user_id"`
+				NodeID   int64              `json:"node_id"`
+				Protocol string             `json:"protocol"`
+				Quality  *ni.TCPFlowQuality `json:"tcp_quality"`
 			} `json:"flows"`
 		}
 		if err := json.Unmarshal(response, &snapshot); err != nil {
@@ -209,6 +212,16 @@ func TestNetworkIntelligenceRealWireGuardPublication(t *testing.T) {
 				t.Fatalf("RPC exposed the wrong flow owner: %+v", flow)
 			}
 			protocols[flow.Protocol] = true
+			if flow.Protocol == "tcp" {
+				if flow.Quality == nil {
+					t.Fatal("real WireGuard TCP flow has no ACK quality")
+				}
+				for _, leg := range []ni.LatencyMilliseconds{flow.Quality.UploadACK, flow.Quality.DownloadACK} {
+					if leg.Samples < 1 || leg.MeasurementAt == nil || leg.MeasurementAt.IsZero() || leg.Mean == nil || *leg.Mean <= 0 || leg.Min == nil || leg.Max == nil || leg.P50 == nil || leg.P95 == nil || leg.P99 == nil {
+						t.Fatalf("real WireGuard TCP leg missing measured distribution: %+v", leg)
+					}
+				}
+			}
 		}
 		if !protocols["tcp"] || !protocols["udp"] {
 			t.Fatalf("RPC did not return both real flows: %v", protocols)

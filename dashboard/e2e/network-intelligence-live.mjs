@@ -46,6 +46,20 @@ try {
 		const cells = page.getByRole("cell");
 		await expect(cells.getByText("tcp", { exact: true }).first()).toBeVisible();
 		await expect(cells.getByText("udp", { exact: true }).first()).toBeVisible();
+		const tcpFlow = flows.find((flow) => flow.protocol === "tcp");
+		expect(tcpFlow?.tcp_quality?.packet_loss).toBeNull();
+		const tcpRow = page.getByRole("row").filter({hasText:tcpFlow.destination}).filter({hasText:tcpFlow.interface}).filter({has:page.getByText("tcp",{exact:true})});
+		await tcpRow.getByText("Observed RTT distribution",{exact:true}).click();
+		await expect(tcpRow.getByText("Not in-game ping",{exact:false})).toBeVisible();
+		for (const [label,leg] of [["Node → destination RTT",tcpFlow.tcp_quality.upload_ack],["Node → client RTT",tcpFlow.tcp_quality.download_ack]]) {
+			expect(leg.samples).toBeGreaterThan(0);
+			const region=tcpRow.getByRole("region",{name:label,exact:true});
+			await expect(region.getByText(`Last timing sample: ${leg.measurement_at}`,{exact:true})).toBeVisible();
+			for(const [metric,field] of [["Min","min_ms"],["Mean","mean_ms"],["P50","p50_ms"],["P95","p95_ms"],["P99","p99_ms"],["Max","max_ms"]]) {
+				expect(Number.isFinite(leg[field])).toBe(true);
+				await expect(region.getByRole("row").filter({has:page.getByRole("cell",{name:metric,exact:true})}).getByRole("cell",{name:`${leg[field].toFixed(1)} ms`,exact:true})).toBeVisible();
+			}
+		}
 	} else {
 		await node.selectOption("7");
 	}

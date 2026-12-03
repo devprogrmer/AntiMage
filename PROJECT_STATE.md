@@ -1,5 +1,29 @@
 # Anti-Mage Network Intelligence project state
 
+## NEXT SESSION CONTINUATION — encrypted TCP distribution acceptance, 2026-12-03
+
+Timing presentation/freshness batch pushed as d2a9cbc8b63fd54a49d25708ab1c99f49ba8bb22.
+Its automatic CI is running: Isolation47011163672, PR Build47011163586,
+Native47011163542, Binary47011163569, DB47011163541/47011157688. Installer
+and backup-restore jobs passed at inspection; do not infer whole-run success.
+
+Independent acceptance work strengthens the existing real WireGuard fixture,
+without new infrastructure or replacing prior assertions. Wait under the
+original2s deadline for both actual TCP ACK legs, then assert complete measured
+distributions in the mTLS response. The actual browser compares all six values
+and each measurement timestamp against that response and requires null loss /
+not-in-game-ping label. Endpoint/interface scoped row selection avoids matching
+a combined destination+protocol cell as a standalone TCP cell. Source review
+found two initial readiness/selector issues, both fixed; final review clean.
+
+Local JavaScript syntax and Linux test-binary compilation are checked; actual
+Linux execution MUST succeed before counting this strengthened criterion done.
+NEXT_ACTION: inspect automatic Isolation for this test-only batch, obtain exact
+failure logs if needed, fix real failures without weakening the two-leg or
+browser oracles. Continue combined SQL/TCP multi-user forwarding/load and full
+tunnel/system recovery while long CI/race jobs run. Previous UDP socket/browser
+and API successes remain documented below; do not repeat them as new evidence.
+Keep PR147 Draft; all16 stages not yet complete. No Merge or Production action.
 ## NEXT SESSION CONTINUATION — timing UI and diagnostic freshness, 2026-12-03
 
 Previous pushed ccca4819800cd3511a92a75587b933aaab7b80a2 is verified green:
