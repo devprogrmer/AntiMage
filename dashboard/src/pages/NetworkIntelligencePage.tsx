@@ -26,6 +26,8 @@ import NetworkQualityHistory from "components/NetworkQualityHistory";
 import NetworkEvidenceAlerts from "components/NetworkEvidenceAlerts";
 import NetworkOptimizationPanel from "components/NetworkOptimizationPanel";
 import NetworkCPUIntervals from "components/NetworkCPUIntervals";
+import NetworkLatencyDetails from "components/NetworkLatencyDetails";
+import { networkTimingView } from "utils/networkTiming";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AdminRole } from "types/Admin";
@@ -185,7 +187,8 @@ export default function NetworkIntelligencePage() {
 				.toLowerCase()
 				.includes(search.toLowerCase()),
 	);
-	const flows = (snapshot?.flows || []).filter(
+	const timedFlows = useMemo(()=>Array.isArray(snapshot?.flows) ? snapshot.flows.slice(0,250).filter(flow=>flow && typeof flow === "object").map(flow=>networkTimingView(flow,snapshot?.observed_at)) : [],[snapshot]);
+	const flows = timedFlows.filter(
 		(flow) => (!flowUserID || flow.user_id === flowUserID) && (!search || users.some((user) => user.user_id === flow.user_id)),
 	);
 	const accountRate = (item: NetworkPresence) => {
@@ -373,6 +376,7 @@ export default function NetworkIntelligencePage() {
 										)}
 									</Th>
 									<Th>{label("loss", "Packet loss")}</Th>
+									<Th>{label("rttDistribution", "Observed RTT distribution")}</Th>
 								</Tr>
 							</Thead>
 							<Tbody>
@@ -434,6 +438,7 @@ export default function NetworkIntelligencePage() {
 												: "N/A"}
 										</Td>
 										<Td>N/A</Td>
+										<Td><NetworkLatencyDetails flow={flow} observedAt={snapshot?.observed_at} /></Td>
 									</Tr>
 								))}
 							</Tbody>

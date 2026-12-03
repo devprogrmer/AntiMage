@@ -77,10 +77,8 @@ func (s *Server) handleNetworkIntelligenceNode(w http.ResponseWriter, r *http.Re
 		}
 		for _, flow := range telemetry.Flows {
 			input := ni.DiagnosticInput{ObservedAt: flow.ObservedAt}
-			if flow.Quality != nil {
-				input.Retransmissions = flow.Quality.Retransmissions
-				input.ACKRTT = millisecondsDuration(flow.Quality.UploadACK.Mean)
-				input.Jitter = millisecondsDuration(flow.Quality.UploadACK.Jitter)
+			if flow.Protocol == "tcp" && flow.Quality != nil {
+				input = networkDiagnosticTCPInput(flow.ObservedAt, now, flow.Quality)
 			}
 			findings := ni.Diagnose(input, now)
 			if flow.Protocol == "udp" && !flow.ObservedAt.IsZero() && !flow.ObservedAt.After(now) && now.Sub(flow.ObservedAt) <= time.Minute {
@@ -97,6 +95,22 @@ func (s *Server) handleNetworkIntelligenceNode(w http.ResponseWriter, r *http.Re
 		return
 	}
 	writeJSON(w, http.StatusOK, snapshot)
+}
+
+func networkDiagnosticTCPInput(observedAt, now time.Time, quality *ni.TCPFlowQuality) ni.DiagnosticInput {
+	input := ni.DiagnosticInput{ObservedAt: observedAt}
+	if quality == nil {
+		return input
+	}
+	input.Retransmissions = quality.Retransmissions
+	leg := quality.UploadACK
+	if leg.Samples > 0 && leg.MeasurementAt != nil && !leg.MeasurementAt.IsZero() && !leg.MeasurementAt.After(now) && !leg.MeasurementAt.After(observedAt) && now.Sub(*leg.MeasurementAt) < time.Minute {
+		input.ACKRTT = millisecondsDuration(leg.Mean)
+		if leg.Samples > 1 {
+			input.Jitter = millisecondsDuration(leg.Jitter)
+		}
+	}
+	return input
 }
 
 func millisecondsDuration(value *float64) *time.Duration {

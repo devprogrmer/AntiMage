@@ -13,6 +13,7 @@ on:
       - 'dashboard/src/**/Network*'
       - 'dashboard/src/service/networkIntelligence*'
       - 'dashboard/src/utils/networkFlowRates*'
+      - 'dashboard/src/utils/networkTiming*'
       - 'dashboard/src/locales/**'
       - 'dashboard/public/statics/locales/**'
       - 'internal/app/api/server_config*'

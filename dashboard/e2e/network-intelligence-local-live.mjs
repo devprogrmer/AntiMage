@@ -72,6 +72,14 @@ try {
 	const slowRow = rows.filter({ hasText: slow.destination }).filter({ hasText: slow.interface });
 	await expect(slowRow.getByText("lab-session-a", { exact: true })).toBeVisible();
 	await expect(slowRow.getByRole("cell", { name: `${slow.udp_quality.upload_exchange.mean_ms.toFixed(1)} ms Samples: 2`, exact: true })).toBeVisible();
+	await slowRow.getByText("Observed RTT distribution",{exact:true}).click();
+	const timing=slowRow.getByRole("region",{name:"Node → destination RTT",exact:true});
+	for(const [name,key] of [["Min","min_ms"],["Mean","mean_ms"],["P50","p50_ms"],["P95","p95_ms"],["P99","p99_ms"],["Max","max_ms"]]) {
+		const actual=slow.udp_quality.upload_exchange[key];
+		if(typeof actual!=="number") throw new Error(`Real UDP timing missing ${key}`);
+		await expect(timing.getByRole("row").filter({has:page.getByRole("cell",{name,exact:true})}).getByRole("cell",{name:`${actual.toFixed(1)} ms`,exact:true})).toBeVisible();
+	}
+	await expect(timing.getByText(`Last timing sample: ${slow.udp_quality.upload_exchange.measurement_at}`,{exact:true})).toBeVisible();
 	await slowRow.getByText("Detection evidence", { exact: true }).click();
 	await expect(slowRow.getByText("udp-protocols-v1", { exact: true })).toBeVisible();
 	await expect(rows.filter({ hasText: unknown.destination }).filter({ hasText: unknown.interface }).getByText("Unknown", { exact: true })).toBeVisible();

@@ -1,5 +1,35 @@
 import { expect, test, type Page } from "@playwright/test";
 
+test("timing details show measured percentiles and reject stale summaries", async ({ page }) => {
+	await setup(page);
+	let stale=false;
+	await page.route("**/api/network-intelligence/node?**", route => {
+		const at=new Date(); const measured=new Date(at.getTime()-(stale?60000:100)).toISOString();
+		return route.fulfill({json:{available:true,observed_at:at.toISOString(),flows:[{
+			user_id:42,node_id:7,interface:"wg-stats",source:"10.0.0.2:9999",destination:"192.0.2.100:443",protocol:"tcp",upload_packets:5,download_packets:5,upload_bytes:100,download_bytes:100,observed_at:at.toISOString(),
+			tcp_quality:{method:"tcp_ack_observation",upload_ack:{samples:5,measurement_at:measured,min_ms:20,mean_ms:34,max_ms:50,p50_ms:30,p95_ms:50,p99_ms:50,jitter_ms:7.5},download_ack:{samples:0,mean_ms:null,p95_ms:null,jitter_ms:null},observed_retransmissions:0,observed_duplicate_acks:0},
+		}]}});
+	});
+	await page.goto("/dashboard/network-intelligence/");
+	await page.getByLabel("Node",{exact:true}).selectOption("7");
+	const row=page.getByRole("row").filter({hasText:"192.0.2.100:443"});
+	await expect(row.getByRole("region")).toHaveCount(0);
+	await row.getByText("Observed RTT distribution",{exact:true}).click();
+	const destination=row.getByRole("region",{name:"Node → destination RTT",exact:true});
+	await expect(destination.getByText("Samples: 5",{exact:true})).toBeVisible();
+	for(const [name,value] of [["Min","20.0 ms"],["Mean","34.0 ms"],["P50","30.0 ms"],["P95","50.0 ms"],["P99","50.0 ms"],["Max","50.0 ms"]]) {
+		await expect(destination.getByRole("row").filter({has:page.getByRole("cell",{name,exact:true})}).getByRole("cell",{name:value,exact:true})).toBeVisible();
+	}
+	await expect(row.getByText("Last timing sample:",{exact:false})).toBeVisible();
+	await expect(row.getByText("Not in-game ping",{exact:false})).toBeVisible();
+	stale=true;
+	await page.getByLabel("Node",{exact:true}).selectOption("");
+	await page.getByLabel("Node",{exact:true}).selectOption("7");
+	await expect(row).toBeVisible();
+	await expect(row.getByText("Observed RTT distribution",{exact:true})).toHaveCount(0);
+	await expect(row.getByRole("cell",{name:"34.0 ms",exact:true})).toHaveCount(0);
+});
+
 test("per-core CPU keeps execution, steal, SoftIRQ and wait separate", async ({ page }) => {
 	await setup(page);
 	let interval = 2;
@@ -23,8 +53,8 @@ test("UDP evidence distinguishes transaction RTT, server query and unknown traff
 	await setup(page);
 	const empty = { samples: 0, mean_ms: null, p95_ms: null, jitter_ms: null };
 	const base = { user_id: 42, node_id: 7, interface: "wg-test", source: "10.0.0.2:45000", protocol: "udp", upload_packets: 2, download_packets: 2, upload_bytes: 100, download_bytes: 100, observed_at: new Date().toISOString() };
-	await page.route("**/api/network-intelligence/node?**", route => route.fulfill({ json: { available: true, flows: [
-		{ ...base, destination: "192.0.2.1:3478", application: { application: "STUN connectivity checks", confidence: "probable", revision: "udp-protocols-v1", evidence: ["Matched request/response transaction identifier"] }, udp_quality: { method: "udp_request_response_observation", protocol: "stun_binding", upload_exchange: { ...empty, samples: 2, mean_ms: 23, jitter_ms: 2 }, download_exchange: empty, packet_loss: null, limited: false } },
+	await page.route("**/api/network-intelligence/node?**", route => route.fulfill({ json: { available: true, observed_at:base.observed_at, flows: [
+		{ ...base, destination: "192.0.2.1:3478", application: { application: "STUN connectivity checks", confidence: "probable", revision: "udp-protocols-v1", evidence: ["Matched request/response transaction identifier"] }, udp_quality: { method: "udp_request_response_observation", protocol: "stun_binding", upload_exchange: { ...empty, measurement_at:base.observed_at, samples: 2, mean_ms: 23, jitter_ms: 2 }, download_exchange: empty, packet_loss: null, limited: false } },
 		{ ...base, destination: "192.0.2.2:27015", application: { application: "Counter-Strike 2 (server query)", confidence: "probable", evidence: ["Server-advertised full AppID 730; server browsing is not proof of playing"] }, udp_quality: { method: "udp_request_response_observation", protocol: "source_server_query", upload_exchange: empty, download_exchange: empty, packet_loss: null, limited: false } },
 		{ ...base, destination: "162.254.199.170:27051", application: { application: "Unknown", confidence: "unknown", evidence: [] }, udp_quality: null },
 	] } }));

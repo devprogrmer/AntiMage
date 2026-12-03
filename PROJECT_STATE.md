@@ -1,5 +1,31 @@
 # Anti-Mage Network Intelligence project state
 
+## NEXT SESSION CONTINUATION — timing UI and diagnostic freshness, 2026-12-03
+
+Previous pushed ccca4819800cd3511a92a75587b933aaab7b80a2 is verified green:
+PR Build47004078014, Native47004077942, Isolation47004077949,
+Binary47004078000 and Database47004077983/47004070028 (SQLite/MySQL/MariaDB).
+Publishing jobs intentionally skipped; this is not final release acceptance.
+
+Current batch completes lazy per-leg Min/Mean/P50/P95/P99/Max, real sample
+count/timestamp and explicit TCP ACK/UDP transaction/not-in-game-ping labels.
+Main cells and details reject stale/missing/future/invalid timing from older
+agents without mutating retained snapshots. Manual diagnostics also validates
+ACK measurement time; flow activity cannot refresh RTT and one sample has no
+jitter. No worker/schema/network configuration changes. Source review clean.
+
+Actual local sockets→session adapter→agent→mTLS→API→production-browser passes
+18.96s, with all displayed distribution values checked against real API data,
+2 accounts/3 sessions and restricted access. This is not a WireGuard/game-client
+fixture. Full API suite27.229s passes. During implementation128 frontend unit
+cases,11 page browser cases, TypeScript/lint passed. See timing freshness doc.
+
+Final production build succeeds (2252 modules). Timing-helper-only changes now trigger isolation CI. NEXT_ACTION: inspect
+new-head CI while continuing combined SQL/TCP multi-user forwarding/load and
+representative full tunnel/system recovery acceptance. Remaining application,
+infrastructure, diagnostics and release/runbook gates are not all complete.
+Do not repeat passing account/CPU/TTL fixtures as new work. Keep PR147 Draft,
+no Merge or Production operations; preserve unrelated native-session-outbox.
 d5752d73 CPU source: Isolation47000948722 succeeds, actual procfs test2 cores/
 1.101447s passes1.10s (not skipped), parser test passes. Other source workflows
 47000948415/47000948314/47000948700/47000948726/47000941197 require inspection.

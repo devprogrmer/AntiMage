@@ -10,6 +10,10 @@ export type NetworkPresence = {
 };
 export type ACKQuality = {
 	measurement_at?: string;
+	min_ms?: number | null;
+	max_ms?: number | null;
+	p50_ms?: number | null;
+	p99_ms?: number | null;
 	samples: number;
 	mean_ms: number | null;
 	p95_ms: number | null;

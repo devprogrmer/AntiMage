@@ -2,11 +2,32 @@ package api
 
 import (
 	"context"
+	ni "github.com/antimage/antimage/internal/app/networkintelligence"
 	"math"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 )
+
+func TestNetworkDiagnosticDoesNotRefreshACKWithActivity(t *testing.T) {
+	now := time.Now().UTC()
+	mean, jitter := 300.0, 5.0
+	for _, at := range []*time.Time{nil, new(time.Time), diagnosticTime(now.Add(time.Nanosecond)), diagnosticTime(now.Add(-time.Minute))} {
+		q := &ni.TCPFlowQuality{Retransmissions: 7, UploadACK: ni.LatencyMilliseconds{Samples: 2, Mean: &mean, Jitter: &jitter, MeasurementAt: at}}
+		got := networkDiagnosticTCPInput(now, now, q)
+		if got.ACKRTT != nil || got.Jitter != nil || got.Retransmissions != 7 {
+			t.Fatalf("old ACK became current diagnostic: %+v", got)
+		}
+	}
+	q := &ni.TCPFlowQuality{UploadACK: ni.LatencyMilliseconds{Samples: 1, Mean: &mean, Jitter: &jitter, MeasurementAt: diagnosticTime(now)}}
+	got := networkDiagnosticTCPInput(now, now, q)
+	if got.ACKRTT == nil || *got.ACKRTT != 300*time.Millisecond || got.Jitter != nil {
+		t.Fatal("single sample fabricated jitter", got)
+	}
+}
+
+func diagnosticTime(at time.Time) *time.Time { return &at }
 
 func TestNetworkIntelligenceNodeRejectsUnauthorizedAndInvalidNode(t *testing.T) {
 	for _, tc := range []struct {
