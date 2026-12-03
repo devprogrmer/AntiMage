@@ -1,5 +1,35 @@
 # Anti-Mage Network Intelligence project state
 
+## NEXT SESSION CONTINUATION — verified TCP path and dependency audit, 2026-12-03
+
+Pushed df8e3547db69d3cc8ae536337c648663aff75add has fully green check rollup.
+Actual Isolation47012658121 job143934189085 log was downloaded to
+artifacts/ni-tcp-distribution-wireguard-linux.log: strengthened real WireGuard
+publication/browser test passes17.07s, overlapping-node test1.00s, systemd
+recovery3.95s. This is actual execution, not a skipped opt-in claim. The
+separate unpaced/paced resource tests also ran3.08s/41.37s; earlier generic
+invocations skip them as designed and are not the benchmark evidence.
+PR Build47012658170, Native47012658315, Binary47012658255 and both three-engine
+DB runs47012658239/47012651380 succeeded. Acceptance across all16 stages is
+not yet complete.
+
+Independent Stage12 runtime dependency audit: four compatible transitive fixes
+only (ajv6.15.0, brace-expansion1.1.22, minimatch3.1.5, yaml1.10.3). Eight
+runtime affected packages reduced to four,3moderate/1high/0critical. Remaining
+major-update advisories and two development criticals are NOT waived. See
+docs/network-intelligence-dependency-security.md. Clean npm ci,128 frontend tests, production build2252 modules and11 browser
+cases25.8s pass. Existing Chakra CLI theme-type path lookup prints an error
+despite successful install. An explicit --out experiment emitted generic
+types, so its script change was rejected/reverted rather than weakening
+type validation. Theme tool issue remains open. Actual node/browser integration
+with patched dependencies passes22.25s. Final-head CI remains required.
+
+Reinstalled original vendor types after the rejected experiment; final TypeScript
+check passes. Source review confirms all four updates meet existing ranges.
+NEXT_ACTION: commit/push this validated lock-only security batch and inspect
+new-head CI. Continue combined SQL/TCP multi-user forwarding/load, full tunnel
+recovery and remaining release acceptance. Do not repeat passing TCP fixtures.
+Keep Draft; no all-Complete/Ready/Merge/Production claim. Preserve outbox.
 ## NEXT SESSION CONTINUATION — encrypted TCP distribution acceptance, 2026-12-03
 
 Timing presentation/freshness batch pushed as d2a9cbc8b63fd54a49d25708ab1c99f49ba8bb22.
