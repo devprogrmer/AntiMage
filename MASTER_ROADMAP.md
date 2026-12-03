@@ -1,5 +1,32 @@
 # Anti-Mage Network Intelligence
 
+## NEXT SESSION CONTINUATION — concurrent overlapping-node history, 2026-12-03
+
+Pushed281db705d48cc2618db0ea09fd2a4a922ce4c237 now has green check rollup.
+Actual Isolation47070636010 job144128839142 log retained as
+artifacts/ni-cpu-pressure-linux.log: new pinned-core pressure test passes1.11s,
+real node JSON reports Core0 execution100% over1.1s, classifier emits observed
+90% advisory and explicitly not proof of cause of lag. No skip. Both isolation
+jobs pass; all other current-head checks were SUCCESS/SKIPPED at inspection.
+Older security-source PR Build retry is not substituted for this head's result.
+
+Next missing integration is now test-only local: extend existing actual2node
+WireGuard/overlapping-IP fixture, not a second implementation. Both client
+processes run concurrently; UDP reply barrier ensures both real paths are
+active simultaneously. All previous strict ownership/protocol/handshake checks
+remain. Real mTLS controller collects both nodes into migrated SQLite twice;
+after database close/reopen, each correct node/user must have one measured
+positive TCP RTT row, cross-account queries empty, total cardinality exactly2.
+This is durable scope/restart integration, not multi-user resource benchmarking
+or a claim that arbitrary UDP echo yields loss/RTT quality.
+
+Linux test-binary compilation passes. Actual guest execution is PENDING.
+NEXT_ACTION: after reviewing/pushing this test batch inspect actual Isolation
+TestNetworkIntelligenceRealWireGuardOverlappingAddressAcrossNodes result; fix
+any failure without weakening positive RTT/cardinality/scope assertions. Keep
+working on combined SQL/TCP multi-user forwarding/load, representative full
+tunnel recovery and final security/release acceptance while CI runs. Keep
+PR147 Draft; not all16stage criteria are complete. No Merge or Production action.
 ## NEXT SESSION CONTINUATION — measured CPU diagnostics, 2026-12-03
 
 Security batch pushed6b1d2479f1f6f2ce47c02ba559f87603a93553a3. DB47068715026

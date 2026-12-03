@@ -4,17 +4,26 @@ package nodeagent
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
+	"database/sql"
 	"fmt"
 	"net"
 	"net/netip"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/antimage/antimage/internal/app/migrations"
 	ni "github.com/antimage/antimage/internal/app/networkintelligence"
+	nodeapp "github.com/antimage/antimage/internal/app/node"
+	"github.com/antimage/antimage/internal/app/nodecontroller"
 	nodev1 "github.com/antimage/antimage/internal/proto/node/v1"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials"
 )
 
 // This test creates two isolated WireGuard nodes and two client namespaces.
@@ -156,12 +165,27 @@ func TestNetworkIntelligenceRealWireGuardOverlappingAddressAcrossNodes(t *testin
 	if nodes[0].server.networkIntelligenceTracker == nodes[1].server.networkIntelligenceTracker {
 		t.Fatal("isolated node agents unexpectedly share a flow tracker")
 	}
+	arrived := make(chan struct{}, len(nodes))
+	release := make(chan struct{})
+	type completion struct {
+		node             nodeFixture
+		client, udp, tcp <-chan error
+	}
+	var pending []completion
 	for _, node := range nodes {
 		udpResult := make(chan error, 1)
 		go func(udp *net.UDPConn) {
 			_ = udp.SetReadDeadline(time.Now().Add(5 * time.Second))
 			buffer := make([]byte, 128)
 			n, peer, err := udp.ReadFromUDP(buffer)
+			// Neither client can finish its first exchange until both real
+			// tunnels carry active traffic at the same time.
+			arrived <- struct{}{}
+			select {
+			case <-release:
+			case <-ctx.Done():
+				err = ctx.Err()
+			}
 			if err == nil && string(buffer[:n]) != "overlap-udp-request" {
 				err = fmt.Errorf("unexpected UDP request %q", string(buffer[:n]))
 			}
@@ -190,11 +214,34 @@ func TestNetworkIntelligenceRealWireGuardOverlappingAddressAcrossNodes(t *testin
 			tcpResult <- err
 		}(node.tcp)
 		python := "import socket; u=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); u.bind(('10.99.99.2',42000)); u.settimeout(4); u.sendto(b'overlap-udp-request',(" + fmt.Sprintf("%q", node.destination) + ",39111)); assert u.recv(128)==b'overlap-udp-reply'; s=socket.socket(socket.AF_INET,socket.SOCK_STREAM); s.bind(('10.99.99.2',42001)); s.settimeout(4); s.connect((" + fmt.Sprintf("%q", node.destination) + ",39112)); s.sendall(b'overlap-tcp-request'); assert s.recv(128)==b'overlap-tcp-reply'; s.close()"
-		run("", "ip", "netns", "exec", node.namespace, "python3", "-c", python)
-		if err := <-udpResult; err != nil {
+		clientResult := make(chan error, 1)
+		go func(namespace, code string) {
+			out, err := exec.CommandContext(ctx, "ip", "netns", "exec", namespace, "python3", "-c", code).CombinedOutput()
+			if err != nil {
+				err = fmt.Errorf("client %s: %w: %s", namespace, err, out)
+			}
+			clientResult <- err
+		}(node.namespace, python)
+		pending = append(pending, completion{node, clientResult, udpResult, tcpResult})
+	}
+	for range nodes {
+		select {
+		case <-arrived:
+		case <-ctx.Done():
+			close(release)
+			t.Fatal(ctx.Err())
+		}
+	}
+	close(release)
+	for _, done := range pending {
+		node := done.node
+		if err := <-done.client; err != nil {
+			t.Fatal(err)
+		}
+		if err := <-done.udp; err != nil {
 			t.Fatalf("node %d UDP fixture failed: %v", node.nodeID, err)
 		}
-		if err := <-tcpResult; err != nil {
+		if err := <-done.tcp; err != nil {
 			t.Fatalf("node %d TCP fixture failed: %v", node.nodeID, err)
 		}
 		handshakes := strings.Fields(run("", "wg", "show", node.iface, "latest-handshakes"))
@@ -230,4 +277,77 @@ func TestNetworkIntelligenceRealWireGuardOverlappingAddressAcrossNodes(t *testin
 			t.Fatalf("node %d did not retain both isolated live protocols: %v (%d flows)", node.nodeID, protocols, len(flows))
 		}
 	}
+	// Join the already verified live collectors to the real mTLS controller
+	// and durable writer. Overlapping addresses must not become storage keys.
+	historyPath := filepath.Join(t.TempDir(), "overlapping-panel.sqlite")
+	db, err := sql.Open("sqlite", historyPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	if err = migrations.RunMigrations(ctx, db, "sqlite"); err != nil {
+		t.Fatal(err)
+	}
+	certificate, key, err := nodeapp.GenerateCertificate("127.0.0.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pair, err := tls.X509KeyPair([]byte(certificate), []byte(key))
+	if err != nil {
+		t.Fatal(err)
+	}
+	roots := x509.NewCertPool()
+	if !roots.AppendCertsFromPEM([]byte(certificate)) {
+		t.Fatal("fixture certificate rejected")
+	}
+	if _, err = db.ExecContext(ctx, "INSERT INTO tls (certificate,`key`) VALUES (?,?)", certificate, key); err != nil {
+		t.Fatal(err)
+	}
+	for _, node := range nodes {
+		listener, err := net.Listen("tcp4", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer listener.Close()
+		rpc := grpc.NewServer(grpc.Creds(credentials.NewTLS(&tls.Config{MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{pair}, ClientAuth: tls.RequireAndVerifyClientCert, ClientCAs: roots})))
+		nodev1.RegisterNodeRuntimeServiceServer(rpc, node.server)
+		nodev1.RegisterNodeControlServiceServer(rpc, node.server)
+		go func() { _ = rpc.Serve(listener) }()
+		defer rpc.Stop()
+		port := listener.Addr().(*net.TCPAddr).Port
+		if _, err = db.ExecContext(ctx, "INSERT INTO nodes (id,name,address,port,api_port,status,certificate,certificate_key,xray_config_mode,usage_coefficient) VALUES (?,?,'127.0.0.1',?,?,'connected',?,?,'custom',1)", node.nodeID, fmt.Sprintf("overlap-%d", node.nodeID), port, port, certificate, key); err != nil {
+			t.Fatal(err)
+		}
+	}
+	controller := nodecontroller.NewController(nodecontroller.NewRepository(db, "sqlite"))
+	ticks := make(chan time.Time, 2)
+	ticks <- time.Now()
+	ticks <- time.Now()
+	close(ticks)
+	nodecontroller.RunNetworkHistoryCollector(ctx, ticks, controller, &ni.HistoryRepository{DB: db}, time.Now)
+	if err = db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := sql.Open("sqlite", historyPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reopened.Close()
+	repo := &ni.HistoryRepository{DB: reopened}
+	for i, node := range nodes {
+		points, err := repo.List(ctx, node.nodeID, node.userID, time.Now().Add(-time.Minute))
+		if err != nil || len(points) != 1 || points[0].ACKRTTMilliseconds == nil || *points[0].ACKRTTMilliseconds <= 0 {
+			t.Fatalf("node %d lost measured TCP history after database reopen: %+v %v", node.nodeID, points, err)
+		}
+		wrong, err := repo.List(ctx, node.nodeID, nodes[1-i].userID, time.Now().Add(-time.Minute))
+		if err != nil || len(wrong) != 0 {
+			t.Fatalf("overlapping IP history crossed account/node scope: %+v %v", wrong, err)
+		}
+	}
+	var count int
+	if err = reopened.QueryRowContext(ctx, "SELECT COUNT(*) FROM network_quality_history").Scan(&count); err != nil || count != len(nodes) {
+		t.Fatalf("duplicate collection changed durable cardinality: %d %v", count, err)
+	}
+	t.Log("two simultaneous encrypted clients with overlapping IPs retained separate measured TCP histories through real mTLS and SQLite reopen")
 }
